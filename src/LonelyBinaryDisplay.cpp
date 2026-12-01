@@ -182,6 +182,14 @@ float LB_Display::vcomVolts() const {
 bool LB_Display::begin(bool useCanvas) {
   if (_tft) return true;  // already up
 
+  // Boards that switch the panel's supply (setPowerPin) need it on before the
+  // first command, and the panel needs a moment to come out of power-on reset.
+  if (_powerPin >= 0) {
+    pinMode(_powerPin, OUTPUT);
+    digitalWrite(_powerPin, _powerActiveLow ? LOW : HIGH);
+    delay(_powerSettleMs);
+  }
+
   const int32_t spiHz = _spiHzOverride ? _spiHzOverride : _panel->spiHz;
 
   if (rgb()) {
@@ -422,6 +430,8 @@ void LB_Display::printInfo(Print &out) const {
                _wiring.cs, _wiring.rst, _wiring.dc,
                _wiring.mosi, _wiring.sclk, _wiring.backlight);
   }
+  if (_powerPin >= 0)
+    out.printf("Power pin  : GPIO%d, on = %s\n", _powerPin, _powerActiveLow ? "LOW" : "HIGH");
   if (_panel->touch != LB_TOUCH_NONE) {
     static const char *kTouch[] = {"none", "GT911 (capacitive)", "XPT2046 (resistive)", "IT7259 (capacitive)", "CST816 (capacitive)", "NS2009 (resistive)"};
     out.printf("Touch      : %s %s\n", kTouch[_panel->touch], _touch ? "(running)" : "(not started)");
