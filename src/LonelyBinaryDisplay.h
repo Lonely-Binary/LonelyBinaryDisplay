@@ -192,6 +192,15 @@ class LB_Display : private LB_TFTPanel, public LB_Canvas {
   // begin(); pass 0 to go back to the panel default.
   void setSpiHz(int32_t hz) { _spiHzOverride = hz; }
 
+  // A GPIO that switches the panel's supply on, for boards that power the
+  // display through a load switch (SpinDeck: IO48, LOW = on). begin() drives
+  // it to the "on" level and waits for the panel to wake before talking to it.
+  // Before begin(); -1 (the default) = the panel is always powered.
+  //     display.setPowerPin(48, true);   // pin, activeLow
+  void setPowerPin(int8_t pin, bool activeLow = false, uint16_t settleMs = 120) {
+    _powerPin = pin; _powerActiveLow = activeLow; _powerSettleMs = settleMs;
+  }
+
   const LB_Wiring &wiring() const { return _wiring; }
   const LB_WiringPar8 &wiringPar8() const { return _wiringPar8; }
 
@@ -346,6 +355,9 @@ class LB_Display : private LB_TFTPanel, public LB_Canvas {
   LB_Wiring          _wiring = LB_WIRING;  // kit default until setWiring()
   bool               _customWiring = false;
   int32_t            _spiHzOverride = 0;
+  int8_t             _powerPin = -1;
+  bool               _powerActiveLow = false;
+  uint16_t           _powerSettleMs = 120;
   int16_t            _vcomOverride = -1;  // setVcom() before begin(), -1 = none
   LB_WiringPar8      _wiringPar8 = LB_WIRING_PAR8;
   LB_RgbBoard        _rgbBoard = {};      // the RGB board's pins; a copy so setWiring() can change them

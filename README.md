@@ -497,6 +497,13 @@ overridden the table:
 Colour     : BGR (forced), inverted (forced)
 ```
 
+Some boards power the panel through a load switch on a GPIO. Name it before
+`begin()`, which turns it on and gives the panel time to wake:
+
+```cpp
+display.setPowerPin(48, true);   // GPIO48, LOW = on
+```
+
 If you find a wrong value for a panel **we sell**, please tell us rather than
 working around it in your sketch — it belongs in `panels.yaml`, where both the
 Arduino and MicroPython sides pick it up.
