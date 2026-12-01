@@ -314,6 +314,7 @@ drawGauge(display, 42.0f);
 | `setColorOrder(order)` | `LB_Display::COLOR_AUTO` / `COLOR_RGB` / `COLOR_BGR`. Any time, before or after `begin()`. |
 | `setInverted(bool)` | Set the panel's inversion. Any time, before or after `begin()`. |
 | `setBacklightActiveLow(bool)` | Flip the backlight polarity. Any time. |
+| `setPowerPin(pin, activeLow, settleMs)` | A GPIO that switches the panel's supply on (a load switch on your board). **Before `begin()`**, which drives it on and waits `settleMs` (default 120). |
 | `setVcom(uint8_t)` | The LCD's VCOM, 0x00-0x3F, for a still picture whose mid tones shimmer as if the backlight were unsteady. ST7796 (0.5 V + 0.025 V x value) and ST7789 (0.1 V + 0.025 V x value) only; returns `false` on any other controller. Any time, before or after `begin()`. The panel table already sets it where it has been measured (`LB_TFT_35`: 0x05); the `VcomTune` example finds the value for a panel by eye. |
 | `vcom()`, `vcomVolts()` | The VCOM value in use (`-1` where not adjustable) and its voltage. |
 | `panelDef()` | The panel table entry — `->name`, `->id`, `->width`, `->height`. |
