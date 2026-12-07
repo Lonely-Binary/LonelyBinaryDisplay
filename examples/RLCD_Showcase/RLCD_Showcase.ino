@@ -388,13 +388,14 @@ static void sceneClock(float, bool) {
 
 // ── 7  low power ────────────────────────────────────────────────────────────
 //
-// The panel's slow mode: about 8 refreshes a second on the 2.13 inch, a few
-// microamps for the screen. The sketch sends one frame a second, which is all a
-// clock needs. The mode is left again at the end of the scene.
+// The panel's slow mode: 2 refreshes a second here, a few microamps for the
+// screen. The sketch sends one frame a second, which is all a clock needs; the
+// panel refreshing twice as often means no second is skipped. The mode is left
+// again at the end of the scene.
 
 static void sceneLowPower(float, bool first) {
   static int lastSec = -1;
-  if (first) { display.lowPower(true); lastSec = -1; }
+  if (first) { display.lowPower(true, 2); lastSec = -1; }
   const Clock c = readClock();
   g_unchanged = c.t.tm_sec == lastSec;                   // nothing new: no redraw, and no frame sent
   if (g_unchanged) return;
