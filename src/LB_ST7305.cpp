@@ -200,6 +200,24 @@ void LB_ST7305::runTable(const uint8_t *t) {
   }
 }
 
+/* The B2h (frame rate) value an init table writes, or the controller default. */
+static uint8_t tableB2(const uint8_t *t) {
+  while (t && !(t[0] == 0xFF && t[1] == 0xFF)) {
+    if (t[0] == 0xB2 && t[1] == 1) return t[3];
+    t += 3 + t[1];
+  }
+  return 0x12;
+}
+
+/* B2h LFRA[2:0], the low-power frame rate: 0.25, 0.5, 1, 2, 4 or 8 Hz
+ * (ST7305 datasheet 8.2.3). The nearest one to hz. */
+static uint8_t lpmRateCode(float hz) {
+  static const float kSplit[] = {0.35f, 0.71f, 1.41f, 2.83f, 5.66f};
+  uint8_t code = 0;
+  while (code < 5 && hz >= kSplit[code]) code++;
+  return code;
+}
+
 bool LB_ST7305::begin(int32_t hz, bool, bool invert) {
   const LB_St7305Cfg *cfg = cfgFor(_panel);
   if (!cfg) {
@@ -230,6 +248,7 @@ bool LB_ST7305::begin(int32_t hz, bool, bool invert) {
   if (_rst >= 0) _bus->hardwareReset(_rst, 50);
 
   runTable(cfg->pre);
+  _hfra = tableB2(cfg->pre) & 0x10;
   if (cfg->invertFirst) setInverted(invert);
   runTable(cfg->tail);
   if (!cfg->invertFirst) setInverted(invert);
@@ -407,10 +426,21 @@ void LB_ST7305::flushFramebuffer(const uint16_t *fb) {
   _bus->endWrite();
 }
 
-// The vendor sketches' mode switch. Low: set the voltages, then LPM (0x39). High:
-// HPM (0x38), wait for the booster, then the voltages again.
-void LB_ST7305::setLowPower(bool low) {
-  if (!_cfg || !_cfg->pm || low == _low) return;
+// The vendor sketches' mode switch. Low: the frame rate, the voltages, then LPM
+// (0x39). High: HPM (0x38), wait for the booster, then the voltages again.
+//
+// The low-power frame rate is most of what the panel draws there: on the 2.13
+// inch, measured with the board in deep sleep, 8 Hz cost 81 uA in all and 1 Hz
+// 39 uA. The init tables leave it where each vendor sketch put it (8 Hz on the
+// 2.13 and 2.9 inch), so it is set here on every switch, keeping the fast-mode
+// bit of the same register as the table had it.
+void LB_ST7305::setLowPower(bool low, float hz) {
+  if (!_cfg || !_cfg->pm) return;
+  if (low) {
+    const uint8_t b2 = _hfra | lpmRateCode(hz);
+    cmd(0xB2, &b2, 1);
+  }
+  if (low == _low) return;
   const uint8_t *pm = _cfg->pm;
   auto volts = [&]() {
     cmd(0xC1, pm, 4);

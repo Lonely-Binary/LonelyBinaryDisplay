@@ -131,9 +131,9 @@ public:
   virtual uint16_t *framebuffer2() const { return nullptr; }
   virtual void present(const uint16_t *fb) { flushFramebuffer(fb); }
 
-  /* The reflective LCD's low-power mode: a few microamps and a slower refresh.
-   * Nothing to do on any other panel. */
-  virtual void setLowPower(bool low) { (void)low; }
+  /* The reflective LCD's low-power mode: a few microamps and a slower refresh,
+   * hz times a second. Nothing to do on any other panel. */
+  virtual void setLowPower(bool low, float hz) { (void)low; (void)hz; }
 
   /* VCOM, the common-electrode voltage: 0x00-0x3F. False on a controller
    * that has no such register here; vcom() is then -1. */
