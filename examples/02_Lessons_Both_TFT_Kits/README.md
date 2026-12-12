@@ -1,11 +1,11 @@
 [← Back to the start page](../../README.md)
 
-# 11 lessons for the TFT and narrow displays (Arduino)
+# 11 lessons for the TFT Kit and the Narrow TFT Kit (Arduino)
 
 Start at lesson 1 and go down. Each lesson is one short sketch that adds one idea.
 
-For the 0.96, 1.8, 2.0, 2.4, 2.8 and 3.5 inch TFT displays, and the 1.14, 1.68, 1.9, 2.25
-and 2.79 inch narrow displays. Prefer Python? Here are the
+Every lesson runs on every display in both kits: 0.96, 1.8, 2.0, 2.4, 2.8 and 3.5 inch (TFT
+Kit), and 1.14, 1.68, 1.9, 2.25 and 2.79 inch (Narrow TFT Kit). Prefer Python? Here are the
 [same lessons in MicroPython](../../micropython/lessons/README.md).
 
 ## Before lesson 1

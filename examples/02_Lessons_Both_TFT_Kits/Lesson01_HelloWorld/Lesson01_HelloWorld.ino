@@ -10,14 +10,15 @@
     - change "World" to your own name
     - change the size from 2 to 1 or 3
 
-  Works on every TFT and narrow display: change the one screen line below.
+  Works on every display in the TFT Kit and the Narrow TFT Kit: change the one
+  screen line below.
 */
 #include <LonelyBinaryDisplay.h>
 
 // ---- 1. YOUR SCREEN. This is the only line to change. ----
 LB_Display display(LB_TFT_24);
-// TFT:    LB_TFT_096  LB_TFT_18  LB_TFT_20  LB_TFT_24  LB_TFT_28  LB_TFT_35
-// Narrow: LB_NARROW_114  LB_NARROW_168  LB_NARROW_19  LB_NARROW_225  LB_NARROW_279
+// TFT Kit:        LB_TFT_096  LB_TFT_18  LB_TFT_20  LB_TFT_24  LB_TFT_28  LB_TFT_35
+// Narrow TFT Kit: LB_NARROW_114  LB_NARROW_168  LB_NARROW_19  LB_NARROW_225  LB_NARROW_279
 
 // ---- 2. YOUR WIRING. These are the pins of the Lonely Binary breakout. ----
 #if CONFIG_IDF_TARGET_ESP32S3   // ESP32-S3

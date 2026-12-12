@@ -1,23 +1,23 @@
 /*
-  Lesson 04 - labels, highlights and text backgrounds
+  Lesson 07 - a screen of facts about your board
 
   YOU WILL LEARN
-    - setTextColor(text, background) also paints behind the letters
-    - a label is a filled rectangle with text on top
-    - writing over old text: with a background, the old text disappears
+    - laying a screen out in rows: a name on the left, a value on the right
+    - reading real values from the ESP32
+    - changing only the text that changed
 
   TRY THIS
-    - add a fifth label
-    - remove LB_BLACK in loop() and see why the background matters
+    - show the flash size instead of the cores: ESP.getFlashChipSize() / 1048576 gives it in MB
 
-  Works on every TFT and narrow display: change the one screen line below.
+  Works on every display in the TFT Kit and the Narrow TFT Kit: change the one
+  screen line below.
 */
 #include <LonelyBinaryDisplay.h>
 
 // ---- 1. YOUR SCREEN. This is the only line to change. ----
 LB_Display display(LB_TFT_24);
-// TFT:    LB_TFT_096  LB_TFT_18  LB_TFT_20  LB_TFT_24  LB_TFT_28  LB_TFT_35
-// Narrow: LB_NARROW_114  LB_NARROW_168  LB_NARROW_19  LB_NARROW_225  LB_NARROW_279
+// TFT Kit:        LB_TFT_096  LB_TFT_18  LB_TFT_20  LB_TFT_24  LB_TFT_28  LB_TFT_35
+// Narrow TFT Kit: LB_NARROW_114  LB_NARROW_168  LB_NARROW_19  LB_NARROW_225  LB_NARROW_279
 
 // ---- 2. YOUR WIRING. These are the pins of the Lonely Binary breakout. ----
 #if CONFIG_IDF_TARGET_ESP32S3   // ESP32-S3
@@ -74,46 +74,45 @@ void drawInBox(const char *text, int x, int y, int w, int h, int maxSize, lb_col
                            y + (h - display.fontHeight()) / 2);
 }
 
-struct Label {
-  const char *text;
-  lb_color_t  background;
-  lb_color_t  color;
-};
+const int ROWS = 4;
+int titleHeight, rowHeight;
 
-Label labels[] = {
-  {"SUCCESS", LB_GREEN,  LB_BLACK},
-  {"WARNING", LB_YELLOW, LB_BLACK},
-  {"ERROR",   LB_RED,    LB_WHITE},
-  {"INFO",    LB_BLUE,   LB_WHITE},
-};
+// A row: the name on the left in grey, the value on the right.
+void drawRow(int row, const char *name, const char *value, lb_color_t color) {
+  int y = titleHeight + row * rowHeight;
+  display.setFont(display.width() < 160 || rowHeight < 16 ? &LB_Font5x8 : &LB_Font8x16);
+  fitSize("Speed 240 MHz", display.width() - 8, rowHeight, 3);    // the longest row
 
-int rowHeight;
+  display.fillRect(0, y, display.width(), rowHeight, LB_BLACK);   // wipe the old row
+  display.setTextColor(LB_GRAY);
+  display.drawString(name, 4, y);
+  display.setTextColor(color);
+  display.drawString(value, display.width() - 4 - display.textWidth(value), y);
+}
 
 void setup() {
   startDisplay();
   display.fillScreen(LB_BLACK);
 
-  // Five equal rows: four labels, and a counter at the bottom.
-  rowHeight = display.height() / 5;
+  titleHeight = display.height() / 4;
+  rowHeight   = (display.height() - titleHeight) / ROWS;
 
-  for (int i = 0; i < 4; i++) {
-    int y = i * rowHeight;
-    display.fillRoundRect(2, y + 1, display.width() - 4, rowHeight - 2, 4, labels[i].background);
-    drawInBox(labels[i].text, 4, y + 1, display.width() - 8, rowHeight - 2, 3, labels[i].color);
-  }
-  display.flush();
+  drawInBox("SYSTEM", 4, 0, display.width() - 8, titleHeight - 4, 3, LB_YELLOW);
+  display.drawFastHLine(0, titleHeight - 3, display.width(), LB_CYAN);
+
+  char text[24];
+  snprintf(text, sizeof(text), "%d MHz", (int)ESP.getCpuFreqMHz());
+  drawRow(0, "Speed", text, LB_WHITE);
+  snprintf(text, sizeof(text), "%d", (int)ESP.getChipCores());
+  drawRow(1, "Cores", text, LB_WHITE);
 }
 
 void loop() {
-  static int seconds = 0;
-  char text[16];
-  snprintf(text, sizeof(text), "%d s", seconds++);
-
-  // The black background wipes out the number that was there before.
-  display.setFont(rowHeight < 16 ? &LB_Font5x8 : &LB_Font8x16);
-  display.setTextSize(1);
-  display.setTextColor(LB_WHITE, LB_BLACK);
-  display.drawString(text, 4, 4 * rowHeight);
+  char text[24];
+  snprintf(text, sizeof(text), "%d KB", (int)(ESP.getFreeHeap() / 1024));
+  drawRow(2, "Free", text, LB_GREEN);
+  snprintf(text, sizeof(text), "%d s", (int)(millis() / 1000));
+  drawRow(3, "Up", text, LB_CYAN);
   display.flush();
   delay(1000);
 }

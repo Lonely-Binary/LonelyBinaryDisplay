@@ -2,7 +2,7 @@
 
 # Arduino guide and API
 
-New here? Start with the [11 lessons](../examples/02_TFT_Narrow_Lessons/README.md).
+New here? Start with the [11 lessons](../examples/02_Lessons_Both_TFT_Kits/README.md).
 
 Using your own GPIOs? See [Wiring](wiring.md). Wrong colours or a shimmer? See [Troubleshooting](troubleshooting.md).
 

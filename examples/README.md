@@ -6,12 +6,13 @@ Find your display, then open the example in the Arduino IDE under
 **File ▸ Examples ▸ Lonely Binary Display**. The menu has the same folders as this page.
 (In library version 0.2.0 the examples are still in one long list, without the lessons.)
 
-[TFT and narrow](#tft-and-narrow-displays) · [VGA](#vga) · [HDMI](#hdmi) · [Touch](#touch) ·
+[TFT Kit and Narrow TFT Kit](#tft-kit-and-narrow-tft-kit) · [VGA](#vga) · [HDMI](#hdmi) · [Touch](#touch) ·
 [Square](#square) · [Reflective](#reflective) · [RGB](#rgb)
 
-## TFT and narrow displays
+## TFT Kit and Narrow TFT Kit
 
-0.96, 1.8, 2.0, 2.4, 2.8, 3.5 inch, and 1.14, 1.68, 1.9, 2.25, 2.79 inch.
+The same examples run on both kits: 0.96, 1.8, 2.0, 2.4, 2.8, 3.5 inch, and 1.14, 1.68, 1.9,
+2.25, 2.79 inch.
 
 | Example | What it does |
 | --- | --- |
@@ -19,7 +20,7 @@ Find your display, then open the example in the Arduino IDE under
 | [`CustomPins`](01_Start_Here/CustomPins) | Use your own GPIOs |
 | [`VcomTune`](01_Start_Here/VcomTune) | Stop a still picture from shimmering (ST7789 and ST7796 only) |
 
-Then learn to draw with the **[11 lessons](02_TFT_Narrow_Lessons/README.md)**, from Hello
+Then learn to draw with the **[11 lessons](02_Lessons_Both_TFT_Kits/README.md)**, from Hello
 World to a clock.
 
 ## VGA

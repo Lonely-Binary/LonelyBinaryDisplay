@@ -4,17 +4,20 @@
 
 ## Default wiring
 
-For the TFT displays (0.96 to 3.5 inch) and the narrow displays (1.14 to 2.79 inch):
+For the TFT Kit (0.96 to 3.5 inch) and the Narrow TFT Kit (1.14 to 2.79 inch).
 
-| Display pin | ESP32-S3 | Classic ESP32 |
+**Go by the name printed beside each hole. Do not count holes:** the order is not the same on
+every display.
+
+| Name on the display | ESP32-S3 | Classic ESP32 |
 | --- | --- | --- |
-| 3V3 / VDD | 3.3 V (**never 5 V**) | 3.3 V (**never 5 V**) |
+| 3V3 / 3V / VDD | 3.3 V (**never 5 V**) | 3.3 V (**never 5 V**) |
 | GND | GND | GND |
 | CS | GPIO 10 | GPIO 15 |
 | RST / RESET | GPIO 42 | GPIO 4 |
 | DC | GPIO 2 | GPIO 2 |
 | MOSI / SDA | GPIO 11 | GPIO 23 |
-| SCL / SCLK | GPIO 12 | GPIO 18 |
+| SCL / SCK / SCLK | GPIO 12 | GPIO 18 |
 | BL / LEDA | GPIO 41 | GPIO 32 |
 
 The library picks the right column from the board you select in **Tools ▸ Board**.

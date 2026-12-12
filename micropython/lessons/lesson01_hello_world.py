@@ -10,15 +10,16 @@ TRY THIS
   - change "World" to your own name
   - change scale from 2 to 1 or 3
 
-Works on every TFT and narrow display: change the one screen line below.
+Works on every display in the TFT Kit and the Narrow TFT Kit: change the one
+screen line below.
 Install the library first (see README.md in this folder), then:
     mpremote run lesson01_hello_world.py
 """
 
 from lb_display import LBDisplay, BLACK, WHITE
 from lb_panels import TFT_24 as SCREEN      # <- YOUR SCREEN. The only line to change.
-# TFT:    TFT_096  TFT_18  TFT_20  TFT_24  TFT_28  TFT_35
-# Narrow: NARROW_114  NARROW_168  NARROW_19  NARROW_225  NARROW_279
+# TFT Kit:        TFT_096  TFT_18  TFT_20  TFT_24  TFT_28  TFT_35
+# Narrow TFT Kit: NARROW_114  NARROW_168  NARROW_19  NARROW_225  NARROW_279
 
 d = LBDisplay(SCREEN)       # the pins of the Lonely Binary breakout
 d.begin()
