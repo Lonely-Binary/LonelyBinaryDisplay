@@ -29,7 +29,7 @@ The lessons are the same for both kits. You change one line to match your displa
 
 ## Test your display (both kits)
 
-1. [Connect the 8 wires](docs/wiring.md) to your ESP32. Use **3.3 V, never 5 V**. Go by the
+1. [Connect the wires](docs/wiring.md) to your ESP32. Use **3.3 V, never 5 V**. Go by the
    name printed beside each hole: the order is not the same on every display. If your ESP32
    board has a matching 15-pin display socket, use the ribbon cable instead.
 2. In the Arduino IDE, install **Lonely Binary Display** from the Library Manager and pick

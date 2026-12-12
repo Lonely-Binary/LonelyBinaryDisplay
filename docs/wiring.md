@@ -7,7 +7,7 @@
 For the TFT Kit (0.96 to 3.5 inch) and the Narrow TFT Kit (1.14 to 2.79 inch).
 
 **Go by the name printed beside each hole. Do not count holes:** the order is not the same on
-every display.
+every display. The 1.9 inch has no BL hole: connect the other 7 and skip BL.
 
 | Name on the display | ESP32-S3 | Classic ESP32 |
 | --- | --- | --- |
