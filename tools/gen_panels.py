@@ -433,7 +433,9 @@ def gen_python(doc) -> str:
             f'"backlight": {d["backlight"]}, "spi_id": {d["mp_spi_id"]}, '
             f'"psram": {bool(d["psram"])}}},'
         )
-    L += ["}", "", "# The MicroPython driver takes a single xstart/ystart, so the offset pair", "# matching each panel's default rotation is pre-selected here.", ""]
+    L += ["}", "", "# offsets is (col1, row1, col2, row2); the driver picks per rotation. xstart /",
+          "# ystart repeat col2 / row1. Changed on a copy, they replace the offsets in",
+          "# every rotation.", ""]
 
     # Parallel panels have no MicroPython driver yet, so they are left out
     # rather than listed and then failing inside lb_display.
@@ -441,10 +443,14 @@ def gen_python(doc) -> str:
     names = []
     for p in panels:
         off = p["offsets"]
-        xs, ys = (off[2], off[3]) if p["rotation"] % 2 else (off[0], off[1])
         name = mp_name(p)
         names.append(name)
         cls = mp_cls(p)
+        # The Arduino driver scans a ST7735 from the far corner at rotation 0
+        # (MADCTL MX | MY); st77xx.py does so only with both flips set. Without
+        # them its picture is turned 180 degrees, so the pairs trade places.
+        if cls == "ST7735" and not (p.get("flip_x") and p.get("flip_y")):
+            off = off[2:] + off[:2]
         L += [
             f"{name} = {{",
             f'    "id": "{p["id"]}",',
@@ -453,8 +459,9 @@ def gen_python(doc) -> str:
             f'    "width": {p["width"]},',
             f'    "height": {p["height"]},',
             f'    "rotation": {p["rotation"]},',
-            f'    "xstart": {xs},',
-            f'    "ystart": {ys},',
+            f'    "offsets": ({", ".join(map(str, off))}),',
+            f'    "xstart": {off[2]},',
+            f'    "ystart": {off[1]},',
             f'    "bgr": {bool(p.get("bgr"))},',
             f'    "invert": {bool(p.get("invert"))},',
             f'    "flip_x": {bool(p.get("flip_x"))},',

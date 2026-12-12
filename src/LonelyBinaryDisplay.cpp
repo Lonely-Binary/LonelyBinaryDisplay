@@ -496,19 +496,50 @@ void LB_Display::selfTest() {
   fillScreen(LB_BLACK);
   const lb_color_t bars[] = {LB_RED, LB_GREEN, LB_BLUE, LB_YELLOW,
                              LB_MAGENTA, LB_CYAN, LB_WHITE, LB_GRAY};
-  const int16_t barTop = h / 3;
+
+  // The text goes in rows from the top, each as tall as its font, and the bars
+  // start below it. A row too wide for the screen drops to the 5x8 font. Where
+  // the rows would take over half the height (the landscape strips are 76 to
+  // 170 px tall), the name and the size share one, then the title shrinks.
+  char wh[24], nameAndWh[80];
+  snprintf(wh, sizeof(wh), "%dx%d", w, h);
+  snprintf(nameAndWh, sizeof(nameAndWh), "%s  %s", _panel->name, wh);
+  struct Row { const char *text; uint8_t size; };
+  Row rows[] = {{"LonelyBinary", (uint8_t)(w >= 200 ? 2 : 1)}, {_panel->name, 1}, {wh, 1}};
+  int rowCount = 3;
+  const LB_Font *sketchFont = font();
+  auto useStyle = [&](const Row &r) {
+    setFont(sketchFont);
+    setTextSize(r.size);
+    if (textWidth(r.text) > w - 4) setFont(&LB_Font5x8);
+  };
+  auto textBottom = [&]() {
+    int16_t y = 4;
+    for (int i = 0; i < rowCount; i++) { useStyle(rows[i]); y += fontHeight() + 2; }
+    return y;
+  };
+  if (textBottom() > h / 2) {
+    const Row joined = {nameAndWh, 1};
+    useStyle(joined);
+    if (textWidth(nameAndWh) <= w - 4) { rows[1] = joined; rowCount = 2; }
+  }
+  if (textBottom() > h / 2) rows[0].size = 1;
+
+  const int16_t textEnd = textBottom();
+  const int16_t barTop = textEnd > h / 3 ? textEnd : h / 3;
   const int16_t barH = (h - barTop) / 8;
   for (int i = 0; i < 8; i++) {
     fillRect(0, barTop + i * barH, w, barH, bars[i]);
   }
 
   setTextColor(LB_WHITE);
-  setTextSize(w >= 200 ? 2 : 1);
-  drawString("LonelyBinary", 4, 6);
+  int16_t y = 4;
+  for (int i = 0; i < rowCount; i++) {
+    useStyle(rows[i]);
+    drawString(rows[i].text, 4, y);
+    y += fontHeight() + 2;
+  }
+  setFont(sketchFont);
   setTextSize(1);
-  drawString(_panel->name, 4, barTop - 22);
-  char wh[24];
-  snprintf(wh, sizeof(wh), "%dx%d", w, h);
-  drawString(wh, 4, barTop - 12);
   flush();
 }
