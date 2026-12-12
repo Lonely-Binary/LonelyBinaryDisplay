@@ -7,27 +7,37 @@ another screen. For **ESP32-S3** and **classic ESP32**, in **Arduino** and **Mic
 LB_Display display(LB_TFT_24);   // ← the only line that changes
 ```
 
-## Which display do you have?
+## Which kit do you have?
 
-| Your display | Start here | Examples |
+| TFT Kit | Narrow TFT Kit |
+| :---: | :---: |
+| <img src="docs/images/tft-kit.jpg" width="400" alt="TFT Kit: six displays, 0.96, 1.8, 2.0, 2.4, 2.8 and 3.5 inch, with ribbon cables and pin headers"> | <img src="docs/images/narrow-tft-kit.jpg" width="400" alt="Narrow TFT Kit: five long, narrow displays, 1.14, 1.68, 1.9, 2.25 and 2.79 inch, with ribbon cables"> |
+| 0.96 · 1.8 · 2.0 · 2.4 · 2.8 · 3.5 inch | 1.14 · 1.68 · 1.9 · 2.25 · 2.79 inch |
+| **[Open the TFT Kit manual](https://learn.lonelybinary.com/manuals/lcd)** | **[Open the Narrow TFT Kit guide](https://github.com/Lonely-Binary/TFT-LCD/blob/main/narrow-lcd/README.md)** |
+| 1. [SelfTest](examples/01_Start_Here/SelfTest): check the screen works<br>2. [11 lessons](examples/02_Lessons_Both_TFT_Kits/README.md) ([MicroPython](micropython/lessons/README.md)) | 1. [SelfTest](examples/01_Start_Here/SelfTest): check the screen works<br>2. [11 lessons](examples/02_Lessons_Both_TFT_Kits/README.md) ([MicroPython](micropython/lessons/README.md)) |
+
+The lessons are the same for both kits. You change one line to match your display.
+
+**Something else?**
+
+| Your display | Guide | Examples |
 | --- | --- | --- |
-| **TFT**: 0.96, 1.8, 2.0, 2.4, 2.8, 3.5 inch | **[Step-by-step manual](https://learn.lonelybinary.com/manuals/lcd)** | [SelfTest](examples/01_Start_Here/SelfTest), then [11 lessons](examples/02_TFT_Narrow_Lessons/README.md) |
-| **Narrow**: 1.14, 1.68, 1.9, 2.25, 2.79 inch | **[Narrow LCD guide](https://github.com/Lonely-Binary/TFT-LCD/blob/main/narrow-lcd/README.md)** | [SelfTest](examples/01_Start_Here/SelfTest), then [11 lessons](examples/02_TFT_Narrow_Lessons/README.md) |
 | <a id="vga-16-bit-esp32-s3"></a>**VGA** board | [VGA guide](docs/vga.md) | [12 examples](examples/README.md#vga) |
 | <a id="hdmi-esp32-s3"></a>**HDMI** board | [HDMI guide](docs/hdmi.md) | [10 examples](examples/README.md#hdmi) |
 | **Touch** displays | [Touch guide](docs/touch.md) | [Touch examples](examples/README.md#touch) |
 | **Square**, **reflective** and **RGB** displays | [All panels](docs/panels.md) | [All examples](examples/README.md) |
 
-## Test a TFT or narrow display
+## Test your display (both kits)
 
-1. Plug the ribbon cable into your Lonely Binary breakout, or [connect the 8 wires](docs/wiring.md).
-   Use **3.3 V, never 5 V**.
+1. [Connect the wires](docs/wiring.md) to your ESP32. Use **3.3 V, never 5 V**. Go by the
+   name printed beside each hole: the order is not the same on every display. If your ESP32
+   board has a matching 15-pin display socket, use the ribbon cable instead.
 2. In the Arduino IDE, install **Lonely Binary Display** from the Library Manager and pick
    your board in **Tools ▸ Board**.
 3. Open **File ▸ Examples ▸ Lonely Binary Display ▸ 01_Start_Here ▸ SelfTest** (in library
    version 0.2.0, `SelfTest` is directly in the list) and change `LB_TFT_24` to your display:
 
-   | TFT | Constant | Narrow | Constant |
+   | TFT Kit | Constant | Narrow TFT Kit | Constant |
    | --- | --- | --- | --- |
    | 0.96 inch | `LB_TFT_096` | 1.14 inch | `LB_NARROW_114` |
    | 1.8 inch | `LB_TFT_18` | 1.68 inch | `LB_NARROW_168` |
@@ -40,13 +50,13 @@ LB_Display display(LB_TFT_24);   // ← the only line that changes
 
 Blank screen? Go to [When nothing appears](https://learn.lonelybinary.com/manuals/lcd/when-nothing-appears).
 
-## Learn to draw on it
+## Learn to draw on it (both kits)
 
 **11 lessons, from Hello World to a clock with moving hands:**
-[Arduino](examples/02_TFT_Narrow_Lessons/README.md) ·
+[Arduino](examples/02_Lessons_Both_TFT_Kits/README.md) ·
 [MicroPython](micropython/lessons/README.md)
 
-Every lesson runs on every TFT and narrow display. You change one line.
+Every lesson runs on every display in both kits. You change one line.
 
 For buttons, gauges and charts, use
 [Lonely Binary LVGL](https://github.com/Lonely-Binary/LonelyBinaryLVGL).

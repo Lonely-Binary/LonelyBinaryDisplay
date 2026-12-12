@@ -1,22 +1,23 @@
 /*
-  Lesson 08 - a menu you can move through
+  Lesson 10 - a message that pops up
 
   YOU WILL LEARN
-    - drawing a list, with the chosen line highlighted
-    - reading the BOOT button on your board
-    - redrawing only the two lines that changed
+    - building a card from rounded boxes, a circle and text
+    - placing things from the edges of the card, not of the screen
+    - blinking without redrawing everything
 
   TRY THIS
-    - add a fifth item to the menu
+    - change the message, or the colour of the icon
 
-  Works on every TFT and narrow display: change the one screen line below.
+  Works on every display in the TFT Kit and the Narrow TFT Kit: change the one
+  screen line below.
 */
 #include <LonelyBinaryDisplay.h>
 
 // ---- 1. YOUR SCREEN. This is the only line to change. ----
 LB_Display display(LB_TFT_24);
-// TFT:    LB_TFT_096  LB_TFT_18  LB_TFT_20  LB_TFT_24  LB_TFT_28  LB_TFT_35
-// Narrow: LB_NARROW_114  LB_NARROW_168  LB_NARROW_19  LB_NARROW_225  LB_NARROW_279
+// TFT Kit:        LB_TFT_096  LB_TFT_18  LB_TFT_20  LB_TFT_24  LB_TFT_28  LB_TFT_35
+// Narrow TFT Kit: LB_NARROW_114  LB_NARROW_168  LB_NARROW_19  LB_NARROW_225  LB_NARROW_279
 
 // ---- 2. YOUR WIRING. These are the pins of the Lonely Binary breakout. ----
 #if CONFIG_IDF_TARGET_ESP32S3   // ESP32-S3
@@ -73,47 +74,53 @@ void drawInBox(const char *text, int x, int y, int w, int h, int maxSize, lb_col
                            y + (h - display.fontHeight()) / 2);
 }
 
-#define PIN_BUTTON 0     // the BOOT button
+int iconX, iconY, iconR;
 
-const char *items[] = {"Settings", "Data", "About", "Exit"};
-const int COUNT = sizeof(items) / sizeof(items[0]);
-
-int rowHeight;
-int textSize;            // the same for every item, so the menu looks tidy
-int selected = 0;
-
-void drawItem(int i) {
-  bool chosen = (i == selected);
-  int y = (i + 1) * rowHeight;          // row 0 is the title
-  display.fillRect(0, y, display.width(), rowHeight, chosen ? LB_CYAN : LB_BLACK);
-  drawInBox(items[i], 4, y, display.width() - 8, rowHeight, textSize, chosen ? LB_BLACK : LB_WHITE);
+void drawIcon(lb_color_t color) {
+  display.fillCircle(iconX, iconY, iconR, color);
+  drawInBox("!", iconX - iconR, iconY - iconR, 2 * iconR, 2 * iconR, 4, LB_WHITE);
 }
 
 void setup() {
   startDisplay();
-  pinMode(PIN_BUTTON, INPUT_PULLUP);    // pressed = LOW
+  display.fillScreen(LB_DARKGRAY);
 
-  rowHeight = display.height() / (COUNT + 1);
-  textSize  = fitSize("Settings", display.width() - 8, rowHeight, 3);   // the longest item
-  display.fillScreen(LB_BLACK);
-  display.fillRect(0, 0, display.width(), rowHeight, LB_BLUE);
-  drawInBox("MENU", 4, 0, display.width() - 8, rowHeight, textSize, LB_WHITE);
-  for (int i = 0; i < COUNT; i++) drawItem(i);
+  // The card, with the same margin on every side.
+  int margin = 4;
+  int x = margin, y = margin;
+  int w = display.width() - 2 * margin, h = display.height() - 2 * margin;
+  display.fillRoundRect(x, y, w, h, 8, LB_WHITE);
+
+  int textX, textY, textW, textH;
+  if (w > h) {                          // wide screen: icon left, text right
+    iconR = min(h / 3, w / 8);
+    iconX = x + iconR + 8;
+    iconY = y + h / 2;
+    textX = iconX + iconR + 6;
+    textY = y + 4;
+    textW = x + w - textX - 4;
+    textH = (h - 8) / 2;
+  } else {                              // tall screen: icon above the text
+    iconR = min(w / 4, h / 8);
+    iconX = x + w / 2;
+    iconY = y + h / 4;
+    textX = x + 4;
+    textY = y + h / 2;
+    textW = w - 8;
+    textH = h / 5;
+  }
+
+  drawInBox("New mail",  textX, textY,         textW, textH, 3, LB_BLACK);
+  drawInBox("3 unread",  textX, textY + textH, textW, textH, 2, LB_GRAY);
+  drawIcon(LB_BLUE);
   display.flush();
-  Serial.println("Press BOOT to move down the menu.");
 }
 
 void loop() {
-  if (digitalRead(PIN_BUTTON) == LOW) {
-    int old = selected;
-    selected = (selected + 1) % COUNT;  // after the last item, back to the first
-    drawItem(old);
-    drawItem(selected);
-    display.flush();
-    Serial.println(items[selected]);
-
-    while (digitalRead(PIN_BUTTON) == LOW) delay(10);   // wait until it is let go
-    delay(30);                                          // and until it stops bouncing
-  }
-  delay(10);
+  delay(700);
+  drawIcon(LB_RED);
+  display.flush();
+  delay(700);
+  drawIcon(LB_BLUE);
+  display.flush();
 }
