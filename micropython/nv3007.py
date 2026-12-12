@@ -23,7 +23,7 @@ Example (1.68 inch on a classic ESP32, landscape):
 
     spi = SPI(2, baudrate=8_000_000, sck=Pin(18), mosi=Pin(23), miso=None)
     tft = nv3007.NV3007_168(spi, dc=Pin(2), cs=Pin(15), rst=Pin(4),
-                            rotation=1, xstart=14, ystart=0)
+                            rotation=1, offsets=(12, 0, 14, 0))
     tft.fill(st77xx.RED)
     tft.text("Hello", 10, 10, st77xx.WHITE, scale=2)
 
@@ -54,11 +54,11 @@ class NV3007(st77xx.ST77xx):
 
     def __init__(self, spi, dc, cs, rst=None, width=WIDTH, height=HEIGHT,
                  rotation=0, bgr=False, invert=False, xstart=0, ystart=0,
-                 flip_x=False, flip_y=False):
+                 flip_x=False, flip_y=False, offsets=None):
         super().__init__(spi, width, height, dc, cs, rst,
                          rotation=rotation, bgr=bgr, invert=invert,
                          xstart=xstart, ystart=ystart,
-                         flip_x=flip_x, flip_y=flip_y)
+                         flip_x=flip_x, flip_y=flip_y, offsets=offsets)
 
     def init(self):
         """NV3007 power-up. Unlike the ST77xx path this sends NO software
