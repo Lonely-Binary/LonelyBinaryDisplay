@@ -10,7 +10,7 @@
   The board has no battery-backed clock, so the clock starts from the moment
   this sketch was compiled (__DATE__ and __TIME__) and counts from there. After
   a reset it starts again from that same moment. To get the real time, connect
-  to Wi-Fi once, fetch it, then switch Wi-Fi off again - see the README note on
+  to Wi-Fi once, fetch it, then switch Wi-Fi off again - see docs/vga.md on
   Wi-Fi and the picture.
 
   Press BOOT to add one hour (for setting the time without re-uploading).

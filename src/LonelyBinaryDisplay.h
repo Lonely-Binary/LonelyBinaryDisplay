@@ -250,7 +250,7 @@ class LB_Display : private LB_TFTPanel, public LB_Canvas {
   // on the 3.5 inch); everywhere else the controller's init table stands.
   //
   //     display.begin();
-  //     display.setVcom(0x05);     // 0x00-0x3F; examples/VcomTune finds yours
+  //     display.setVcom(0x05);     // 0x00-0x3F; examples/01_Start_Here/VcomTune finds yours
   //
   // ST7796: 0.5 V + 0.025 V x value (init table 0x18 = 1.1 V).
   // ST7789: 0.1 V + 0.025 V x value (init table 0x19 = 0.725 V).
