@@ -13,7 +13,7 @@ LB_Display display(LB_TFT_24);   // ← the only line that changes
 | :---: | :---: |
 | <img src="docs/images/tft-kit.jpg" width="400" alt="TFT Kit: six displays, 0.96, 1.8, 2.0, 2.4, 2.8 and 3.5 inch, with ribbon cables and pin headers"> | <img src="docs/images/narrow-tft-kit.jpg" width="400" alt="Narrow TFT Kit: five long, narrow displays, 1.14, 1.68, 1.9, 2.25 and 2.79 inch, with ribbon cables"> |
 | 0.96 · 1.8 · 2.0 · 2.4 · 2.8 · 3.5 inch | 1.14 · 1.68 · 1.9 · 2.25 · 2.79 inch |
-| **[Open the TFT Kit manual](https://learn.lonelybinary.com/manuals/lcd)** | **[Open the Narrow TFT Kit guide](https://github.com/Lonely-Binary/TFT-LCD/blob/main/narrow-lcd/README.md)** |
+| **[Open the TFT Kit manual](https://learn.lonelybinary.com/manuals/lcd)** | **[Open the Narrow TFT Kit manual](https://learn.lonelybinary.com/manuals/narrow-lcd)** |
 | 1. [SelfTest](examples/01_Start_Here/SelfTest): check the screen works<br>2. [11 lessons](examples/02_Lessons_Both_TFT_Kits/README.md) ([MicroPython](micropython/lessons/README.md)) | 1. [SelfTest](examples/01_Start_Here/SelfTest): check the screen works<br>2. [11 lessons](examples/02_Lessons_Both_TFT_Kits/README.md) ([MicroPython](micropython/lessons/README.md)) |
 
 The lessons are the same for both kits. You change one line to match your display.
@@ -48,7 +48,7 @@ The lessons are the same for both kits. You change one line to match your displa
 
 4. Upload. You see solid colours, then colour bars with the display's name.
 
-Blank screen? Go to [When nothing appears](https://learn.lonelybinary.com/manuals/lcd/when-nothing-appears).
+Blank screen? Find the fix for your kit: [TFT Kit](https://learn.lonelybinary.com/manuals/lcd/when-nothing-appears) · [Narrow TFT Kit](https://learn.lonelybinary.com/manuals/narrow-lcd/when-it-does-not-work).
 
 ## Learn to draw on it (both kits)
 

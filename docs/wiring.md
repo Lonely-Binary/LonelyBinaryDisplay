@@ -7,7 +7,8 @@
 For the TFT Kit (0.96 to 3.5 inch) and the Narrow TFT Kit (1.14 to 2.79 inch).
 
 **Go by the name printed beside each hole. Do not count holes:** the order is not the same on
-every display. The 1.9 inch has no BL hole: connect the other 7 and skip BL.
+every display. The 1.9 inch has no BL hole: connect the other 7 and skip BL. Its
+backlight is always on.
 
 | Name on the display | ESP32-S3 | Classic ESP32 |
 | --- | --- | --- |
@@ -21,7 +22,7 @@ every display. The 1.9 inch has no BL hole: connect the other 7 and skip BL.
 | BL / LEDA | GPIO 41 | GPIO 32 |
 
 The library picks the right column from the board you select in **Tools ▸ Board**.
-With pictures: [Wiring for your board](https://learn.lonelybinary.com/manuals/lcd/wiring-for-your-board).
+With pictures: [TFT Kit](https://learn.lonelybinary.com/manuals/lcd/wiring-for-your-board) · [Narrow TFT Kit](https://learn.lonelybinary.com/manuals/narrow-lcd/wiring-for-your-board).
 
 Other displays have their own pins: [VGA](vga.md#pins), [HDMI](hdmi.md#pins),
 [touch](touch.md), [3.92 inch parallel](square-parallel.md), [RGB](rgb.md).

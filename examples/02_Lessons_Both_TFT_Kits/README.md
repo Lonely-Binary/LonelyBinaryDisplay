@@ -14,7 +14,7 @@ Kit), and 1.14, 1.68, 1.9, 2.25 and 2.79 inch (Narrow TFT Kit). Prefer Python? H
 2. In the Arduino IDE, install **Lonely Binary Display** from the Library Manager and pick
    your board in **Tools ▸ Board**.
 3. Run [SelfTest](../01_Start_Here/SelfTest/SelfTest.ino). If you see colours, you are ready.
-   If not, go to [When nothing appears](https://learn.lonelybinary.com/manuals/lcd/when-nothing-appears).
+   If not, find the fix for your kit: [TFT Kit](https://learn.lonelybinary.com/manuals/lcd/when-nothing-appears) · [Narrow TFT Kit](https://learn.lonelybinary.com/manuals/narrow-lcd/when-it-does-not-work).
 
 ## In every lesson
 
