@@ -7,8 +7,9 @@
 For the TFT Kit (0.96 to 3.5 inch) and the Narrow TFT Kit (1.14 to 2.79 inch).
 
 **Go by the name printed beside each hole. Do not count holes:** the order is not the same on
-every display. The 1.9 inch has no BL hole: connect the other 7 and skip BL. Its
-backlight is always on.
+every display. The 1.9 inch has no BL hole: connect the other 7 and skip BL.
+With jumper wires its backlight is always on. The 15-pin ribbon cable
+does carry BL, so use the cable if you want to dim this size.
 
 | Name on the display | ESP32-S3 | Classic ESP32 |
 | --- | --- | --- |
