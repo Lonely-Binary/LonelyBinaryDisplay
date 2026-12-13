@@ -1,7 +1,7 @@
 # Lonely Binary ESP32-S3 RGB to HDMI - engineering notes
 
 What the board is, how the library drives it, the numbers we measured, and why
-the resolutions are what they are. The short version is in the README; this is
+the resolutions are what they are. The short version is in [hdmi.md](hdmi.md); this is
 the long one.
 
 ```cpp

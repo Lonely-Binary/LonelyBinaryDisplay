@@ -24,7 +24,7 @@
  *
  * Audio: the chip is set up for I2S, 16-bit, 44.1 kHz, stereo, on its SD0
  * input. Send exactly that on the board's I2S pins (display.wiringRgb().i2sBclk
- * / i2sWs / i2sDout) and it comes out of the TV. See examples/Hdmi07_Sound.
+ * / i2sWs / i2sDout) and it comes out of the TV. See examples/HDMI/Hdmi07_Sound.
  */
 #include <Arduino.h>
 #include "LB_Panels.h"

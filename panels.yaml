@@ -240,7 +240,7 @@ panels:
     # sends 0x18 (1.1 V); at that, full-screen photos shimmer on mid tones like
     # an unsteady backlight. 0x05 (0.625 V) was clearly steadier on the 3.5 inch
     # glass, judged by eye on the FloppyDisk board (2026-11); re-check one with
-    # examples/VcomTune. Optional per panel: without it the init table's value
+    # examples/01_Start_Here/VcomTune. Optional per panel: without it the init table's value
     # stands.
     vcom: 0x05
 
@@ -685,7 +685,7 @@ panels:
     backlight_active_low: true    # UNVERIFIED - the factory sketch drove BL low = on
     notes: >-
       Values taken from the factory test sketch (TFT_0_85_ST7735_Test), not yet
-      measured through this library. Check with examples/SquareCheck: labelled
+      measured through this library. Check with examples/Square/SquareCheck: labelled
       red / green / blue pages, four edge bars for the offsets, backlight sweep.
 
   - id: square_133
