@@ -3,7 +3,7 @@
 # Troubleshooting
 
 **Blank screen?** Run the `SelfTest` example and read the Serial Monitor at 115200. Then
-follow [When nothing appears](https://learn.lonelybinary.com/manuals/lcd/when-nothing-appears). On VGA, HDMI and RGB boards, check
+follow the steps for your kit ([TFT Kit](https://learn.lonelybinary.com/manuals/lcd/when-nothing-appears) · [Narrow TFT Kit](https://learn.lonelybinary.com/manuals/narrow-lcd/when-it-does-not-work)). On VGA, HDMI and RGB boards, check
 first that **Tools ▸ PSRAM ▸ OPI PSRAM** is set.
 
 ## When the colours come out wrong
