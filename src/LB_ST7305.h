@@ -51,7 +51,7 @@ public:
   /* The canvas, allocated here: a 1-bit panel still draws in RGB565. */
   uint16_t *framebuffer() const override { return _fb; }
   void flushFramebuffer(const uint16_t *fb) override;
-  void setLowPower(bool low) override;
+  void setLowPower(bool low, float hz) override;
 
 private:
   LB_TFTBus *_bus;
@@ -64,6 +64,7 @@ private:
   uint8_t *_packed = nullptr;
   size_t _packedLen = 0;
   bool _low = false;                 /* in the low-power refresh mode */
+  uint8_t _hfra = 0;                 /* B2h bit 4, the fast-mode rate from the init table */
   const struct LB_St7305Cfg *_cfg = nullptr;
 
   void cmd(uint8_t c, const uint8_t *d = nullptr, uint8_t n = 0);

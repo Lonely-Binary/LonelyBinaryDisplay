@@ -280,11 +280,20 @@ class LB_Display : private LB_TFTPanel, public LB_Canvas {
   // True once begin() has brought the panel up.
   bool begun() const { return _tft != nullptr; }
 
-  // Reflective LCD (RLCD) only: true drops the panel to its low-power refresh
-  // (about 8 Hz, a few microamps), false returns to the fast one. Frames can be
-  // sent in either; they just show up more slowly in the low one. A no-op on
-  // every other panel.
-  void lowPower(bool low) { if (_tft) _tft->setLowPower(low); }
+  // Reflective LCD (RLCD) only: true drops the panel to its low-power refresh,
+  // false returns to the fast one. Frames can be sent in either; in the low one
+  // they show up at the panel's next refresh. A no-op on every other panel.
+  //
+  // hz is the low-power refresh rate: 0.25, 0.5, 1, 2, 4 or 8 (the nearest is
+  // used). The slower, the less current: on the 2.13 inch board in deep sleep,
+  // 1 Hz measured 39 uA in all and 8 Hz 81 uA. 1 Hz suits a picture that holds
+  // still; a clock that shows seconds wants 2, so no second is skipped. Calling
+  // it again while low just changes the rate.
+  //
+  //     display.lowPower(true);        // 1 Hz
+  //     display.lowPower(true, 2);     // 2 Hz, for a seconds display
+  //     display.lowPower(false);       // back to the fast refresh
+  void lowPower(bool low, float hz = 1.0f) { if (_tft) _tft->setLowPower(low, hz); }
 
   // Push a w x h block of RGB565 pixels (as the CPU holds them, row-major).
   // Clipped to the screen. With a framebuffer this copies into it and shows on
