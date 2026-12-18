@@ -1,6 +1,7 @@
 #include "LB_RgbScreen.h"
 #include "LB_HdmiSii9022.h"
 
+#include <esp_idf_version.h>
 #include <soc/soc_caps.h>
 #if SOC_LCD_RGB_SUPPORTED
 #include <esp_cache.h>
@@ -64,7 +65,12 @@ bool LB_RgbScreen::begin(int32_t, bool, bool) {
   cfg.timings.flags.vsync_idle_low = b->syncIdleHigh ? 0 : 1;
   cfg.timings.flags.pclk_active_neg = b->pclkActiveNeg;
   cfg.data_width = 16;
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+  cfg.in_color_format = LCD_COLOR_FMT_RGB565;   // IDF 6.0 replaced bits_per_pixel with the colour format (Arduino-ESP32 4.x)
+  cfg.out_color_format = LCD_COLOR_FMT_RGB565;
+#else
   cfg.bits_per_pixel = 16;
+#endif
   // `directScan` (panels.yaml): scanned straight out of PSRAM with ONE frame buffer: with two and no bounce buffers the picture
   // alternated between them and showed two pages on top of each other after a page change. LVGL then draws into the buffer on show
   // (small areas, so a little tearing at worst, as in the Arduino_GFX Sunton configurations).
@@ -96,12 +102,12 @@ bool LB_RgbScreen::begin(int32_t, bool, bool) {
 #endif
   cfg.bounce_buffer_size_px = direct ? 0 : (size_t)_w * bounceLines;
   cfg.dma_burst_size = 64;
-  cfg.hsync_gpio_num = b->hsync;
-  cfg.vsync_gpio_num = b->vsync;
-  cfg.de_gpio_num = b->de;
-  cfg.pclk_gpio_num = b->pclk;
-  cfg.disp_gpio_num = -1;
-  for (int i = 0; i < 16; i++) cfg.data_gpio_nums[i] = b->data[i];
+  cfg.hsync_gpio_num = (gpio_num_t)b->hsync;
+  cfg.vsync_gpio_num = (gpio_num_t)b->vsync;
+  cfg.de_gpio_num = (gpio_num_t)b->de;
+  cfg.pclk_gpio_num = (gpio_num_t)b->pclk;
+  cfg.disp_gpio_num = GPIO_NUM_NC;
+  for (int i = 0; i < 16; i++) cfg.data_gpio_nums[i] = (gpio_num_t)b->data[i];
   cfg.flags.fb_in_psram = 1;
 
   esp_lcd_panel_handle_t h = nullptr;
