@@ -46,6 +46,7 @@ nothing else is needed.
 | `setWiring(pins)` | Your own GPIOs. Before `begin()`. |
 | `setSpiHz(hz)` | Override the panel's SPI clock. Before `begin()`; `0` restores the default. |
 | `setResolution(w, h)` | VGA and HDMI boards: the screen size, from the ones the board takes. Before `begin()`. See [Resolutions](hdmi.md#resolutions). |
+| `setRgbScan({pclkHz, vsBack, dmaCopies, bounceLines})` | RGB panels on a board that uses PSRAM and Wi-Fi heavily: a slower clock, and a refill by DMA instead of the CPU, when the picture jumps or shows stripes. 0 = unchanged. Before `begin()`. Example: `{20000000, 40, 2, 20}`. |
 | `hdmiConnected()` | `LB_HDMI_RGB`: a monitor is plugged in and on. |
 | `setColorOrder(order)` | `COLOR_AUTO` / `COLOR_RGB` / `COLOR_BGR`. Any time. |
 | `setInverted(bool)` | Set the panel's inversion. Any time. |

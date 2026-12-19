@@ -3,7 +3,9 @@
 
 #include <soc/soc_caps.h>
 #if SOC_LCD_RGB_SUPPORTED
+#include <esp_async_memcpy.h>
 #include <esp_cache.h>
+#include <esp_heap_caps.h>
 #include <esp_idf_version.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_panel_rgb.h>
@@ -29,11 +31,82 @@ static bool IRAM_ATTR lb_rgb_on_vsync(esp_lcd_panel_handle_t, const esp_lcd_rgb_
   xSemaphoreGiveFromISR((SemaphoreHandle_t)ctx, &woken);
   return woken == pdTRUE;
 }
+
+// Refill by DMA (LB_RgbScan::dmaCopies). The CPU refill of esp_lcd copies a whole bounce buffer inside an interrupt. At 1024x600 and
+// 30 MHz that is most of one core, so a program that reads a lot of PSRAM on the other core can stop the board altogether, and the
+// vertical-blank interrupt, which restarts the scan-out every frame in the Arduino core, comes late: with Wi-Fi on the whole picture
+// jumps sideways. Here the interrupt only starts the copies, and the DMA does them. Our own frame buffers then: esp_lcd has none.
+static constexpr int MAX_COPIES = 4;
+static async_memcpy_handle_t s_copy[MAX_COPIES] = {};
+static int s_copies = 0;                                             // 0 = the CPU refills
+static uint16_t *volatile s_show = nullptr, *volatile s_next = nullptr;   // being scanned out; from the next frame on
+static SemaphoreHandle_t s_swapped = nullptr;                        // given when s_next is taken over
+static volatile int32_t s_open = 0;                                  // copies that are not finished
+
+static bool IRAM_ATTR lb_rgb_copied(async_memcpy_handle_t, async_memcpy_event_t *, void *) {
+  __atomic_fetch_sub(&s_open, 1, __ATOMIC_RELAXED);
+  return false;
+}
+
+static bool IRAM_ATTR lb_rgb_refill(esp_lcd_panel_handle_t, void *buf, int pos, int len, void *) {
+  BaseType_t woken = pdFALSE;
+  uint8_t *to = (uint8_t *)buf;
+  if (pos == 0) {
+    s_show = s_next;
+    xSemaphoreGiveFromISR(s_swapped, &woken);
+    memcpy(to, s_show, 2048);   // the scan-out takes these at once, before a copy has begun
+  }
+  // Far behind (PSRAM is very busy): leave out this one, so that the next ones are in time again.
+  if (s_open > 6 * s_copies) return woken == pdTRUE;
+  const uint8_t *from = (const uint8_t *)(s_show + pos);
+  const int part = (len / s_copies + 63) & ~63;
+  for (int i = 0; i < s_copies && len > 0; i++) {
+    const int n = len < part ? len : part;
+    __atomic_fetch_add(&s_open, 1, __ATOMIC_RELAXED);
+    if (esp_async_memcpy(s_copy[i], to, (void *)from, n, lb_rgb_copied, nullptr) != ESP_OK)
+      __atomic_fetch_sub(&s_open, 1, __ATOMIC_RELAXED);
+    to += n; from += n; len -= n;
+  }
+  return woken == pdTRUE;
+}
+
+static void lb_rgb_copies_end() {
+  for (int i = 0; i < MAX_COPIES; i++) {
+    if (s_copy[i]) esp_async_memcpy_uninstall(s_copy[i]);
+    s_copy[i] = nullptr;
+  }
+  if (s_swapped) vSemaphoreDelete(s_swapped);
+  s_swapped = nullptr;
+  s_copies = 0;
+  s_open = 0;
+}
+
+static bool lb_rgb_copies_begin(int n) {
+  async_memcpy_config_t c = ASYNC_MEMCPY_DEFAULT_CONFIG();
+  c.backlog = 16;
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+  c.dma_burst_size = 64;
+#endif
+  s_swapped = xSemaphoreCreateBinary();
+  for (int i = 0; i < n && i < MAX_COPIES && s_swapped; i++) {
+    if (esp_async_memcpy_install(&c, &s_copy[i]) != ESP_OK) break;   // fewer also work
+    s_copies = i + 1;
+  }
+  if (s_copies) return true;
+  lb_rgb_copies_end();
+  return false;
+}
 #endif
 
 LB_RgbScreen::~LB_RgbScreen() {
 #if SOC_LCD_RGB_SUPPORTED
   if (_handle) esp_lcd_panel_del((esp_lcd_panel_handle_t)_handle);
+  if (_ownFb) {
+    for (int i = 0; i < 100 && s_open > 0; i++) vTaskDelay(1);   // the copies that are still on their way
+    lb_rgb_copies_end();
+    heap_caps_free(_fb);
+    heap_caps_free(_fb2);
+  }
   if (_vsync) vSemaphoreDelete((SemaphoreHandle_t)_vsync);
 #endif
 }
@@ -97,6 +170,7 @@ bool LB_RgbScreen::begin(int32_t, bool, bool) {
   // A directScan panel has no bounce buffers, as the widely used Sunton configurations: its 10 MHz clock needs 20 MB/s, which the PSRAM
   // has plenty of. The bounce-buffer scheme counts refills in software, and one missed refill at start-up left the picture shifted
   // until the next boot (about four boots in ten, measured on the board).
+  if (b->bounceLines && _h % b->bounceLines == 0 && (_h / b->bounceLines) % 2 == 0) bounceLines = b->bounceLines;
 #ifdef LB_RGB_BOUNCE_LINES
   bounceLines = LB_RGB_BOUNCE_LINES;   // a build may force it (0 = none) to compare
 #endif
@@ -108,11 +182,33 @@ bool LB_RgbScreen::begin(int32_t, bool, bool) {
   cfg.pclk_gpio_num = (gpio_num_t)b->pclk;
   cfg.disp_gpio_num = GPIO_NUM_NC;
   for (int i = 0; i < 16; i++) cfg.data_gpio_nums[i] = (gpio_num_t)b->data[i];
-  cfg.flags.fb_in_psram = 1;
+
+  const size_t frameBytes = (size_t)_w * _h * 2;
+  void *fb = nullptr, *fb2 = nullptr;
+  if (b->dmaCopies && cfg.bounce_buffer_size_px) {
+    fb = heap_caps_aligned_calloc(64, 1, frameBytes, MALLOC_CAP_SPIRAM);
+    if (fb && lb_rgb_copies_begin(b->dmaCopies)) {
+      fb2 = heap_caps_aligned_calloc(64, 1, frameBytes, MALLOC_CAP_SPIRAM);   // without it the picture may tear, no more
+      _ownFb = true;
+      cfg.flags.no_fb = 1;
+      cfg.num_fbs = 0;
+      s_next = (uint16_t *)fb;
+      s_show = s_next;
+    } else {
+      heap_caps_free(fb);
+      fb = nullptr;
+      Serial.println(F("[LB_RgbScreen] No DMA channel or no memory for the refill: the CPU does it."));
+    }
+  }
+  cfg.flags.fb_in_psram = !_ownFb;
 
   esp_lcd_panel_handle_t h = nullptr;
   esp_err_t err = esp_lcd_new_rgb_panel(&cfg, &h);
-  if (err == ESP_ERR_NO_MEM) {
+  if (err == ESP_ERR_NO_MEM && _ownFb && bounceLines > 10 && _h % 20 == 0) {
+    cfg.bounce_buffer_size_px = (size_t)_w * 10;   // little internal memory left
+    err = esp_lcd_new_rgb_panel(&cfg, &h);
+  }
+  if (err == ESP_ERR_NO_MEM && !_ownFb) {
     // Two buffers did not fit: one still works, it just may tear.
     cfg.num_fbs = 1;
     err = esp_lcd_new_rgb_panel(&cfg, &h);
@@ -120,18 +216,27 @@ bool LB_RgbScreen::begin(int32_t, bool, bool) {
   if (err != ESP_OK) {
     Serial.printf("[LB_RgbScreen] esp_lcd_new_rgb_panel failed: %s%s\n", esp_err_to_name(err),
                   err == ESP_ERR_NO_MEM ? " - the framebuffer needs PSRAM: Tools > PSRAM > OPI PSRAM" : "");
+    if (_ownFb) {
+      lb_rgb_copies_end();
+      heap_caps_free(fb);
+      heap_caps_free(fb2);
+      _ownFb = false;
+    }
     return false;
   }
   esp_lcd_panel_reset(h);
   // The buffers are cleared BEFORE the scan-out starts: clearing 500 KB of PSRAM while the first frames are being read out made the
   // start race with it.
-  void *fb = nullptr, *fb2 = nullptr;
-  if (cfg.num_fbs == 2) esp_lcd_rgb_panel_get_frame_buffer(h, 2, &fb, &fb2);
+  if (_ownFb) {
+    esp_lcd_rgb_panel_event_callbacks_t first = {};
+    first.on_bounce_empty = lb_rgb_refill;      // before the start: it fills the first buffers
+    esp_lcd_rgb_panel_register_event_callbacks(h, &first, nullptr);
+  } else if (cfg.num_fbs == 2) esp_lcd_rgb_panel_get_frame_buffer(h, 2, &fb, &fb2);
   else esp_lcd_rgb_panel_get_frame_buffer(h, 1, &fb);
   {
-    const size_t cleared = (size_t)_w * _h * 2;
-    if (fb) memset(fb, 0, cleared);
-    if (fb2) memset(fb2, 0, cleared);
+    if (fb) memset(fb, 0, frameBytes);
+    if (fb2) memset(fb2, 0, frameBytes);
+    if (_ownFb) esp_cache_msync(fb, frameBytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
   }
   esp_lcd_panel_init(h);
   _handle = h;
@@ -143,6 +248,7 @@ bool LB_RgbScreen::begin(int32_t, bool, bool) {
   _vsync = xSemaphoreCreateBinary();
   esp_lcd_rgb_panel_event_callbacks_t cbs = {};
   cbs.on_vsync = lb_rgb_on_vsync;
+  if (_ownFb) cbs.on_bounce_empty = lb_rgb_refill;
   esp_lcd_rgb_panel_register_event_callbacks(h, &cbs, _vsync);
 
   // A board with an HDMI transmitter: now that the pixels are flowing, tell it what it is being sent. A transmitter that does
@@ -170,7 +276,8 @@ void LB_RgbScreen::sync(int16_t x, int16_t y, int16_t w, int16_t h) {
   if (!_handle || w <= 0 || h <= 0) return;
   const int16_t W = _w;
   if (x == 0 && y == 0 && w == W && h == _h) {
-    esp_lcd_panel_draw_bitmap((esp_lcd_panel_handle_t)_handle, 0, 0, W, h, _fb);
+    if (_ownFb) esp_cache_msync(_fb, (size_t)W * h * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+    else esp_lcd_panel_draw_bitmap((esp_lcd_panel_handle_t)_handle, 0, 0, W, h, _fb);
     return;
   }
   esp_cache_msync(_fb + (size_t)y * W + x, ((size_t)(h - 1) * W + w) * 2,
@@ -213,6 +320,13 @@ void LB_RgbScreen::pushImage(int16_t x, int16_t y, int16_t w, int16_t h, const u
 void LB_RgbScreen::present(const uint16_t *fb) {
 #if SOC_LCD_RGB_SUPPORTED
   if (!_handle || !fb) return;
+  if (_ownFb) {
+    esp_cache_msync((void *)fb, (size_t)_w * _h * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+    s_next = (uint16_t *)fb;
+    xSemaphoreTake(s_swapped, 0);                               // forget an old one
+    xSemaphoreTake(s_swapped, pdMS_TO_TICKS(100));
+    return;
+  }
   xSemaphoreTake((SemaphoreHandle_t)_vsync, 0);                 // forget an old blank
   esp_lcd_panel_draw_bitmap((esp_lcd_panel_handle_t)_handle, 0, 0, _w, _h, fb);
   xSemaphoreTake((SemaphoreHandle_t)_vsync, pdMS_TO_TICKS(100));
