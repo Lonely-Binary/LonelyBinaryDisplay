@@ -145,6 +145,15 @@ bool LB_Display::setResolution(uint16_t w, uint16_t h, uint8_t hz) {
   return false;
 }
 
+bool LB_Display::setRgbScan(const LB_RgbScan &s) {
+  if (_tft || !rgb()) return false;
+  if (s.pclkHz) _rgbBoard.pclkHz = s.pclkHz;
+  if (s.vsBack) _rgbBoard.vsBack = s.vsBack;
+  if (s.dmaCopies) _rgbBoard.dmaCopies = s.dmaCopies;
+  if (s.bounceLines) _rgbBoard.bounceLines = s.bounceLines;
+  return true;
+}
+
 LB_WiringRgb LB_Display::wiringRgb() const {
   const LB_RgbBoard &b = _rgbBoard;
   LB_WiringRgb w = {b.hsync, b.vsync, b.de, b.pclk, b.backlight, {},

@@ -58,6 +58,14 @@ struct LB_WiringRgb {
   int8_t i2cSda, i2cScl;                           // the HDMI transmitter's I2C (LB_HDMI_RGB), -1 = none
 };
 
+// How an RGB panel is scanned out of PSRAM, for a board that shares the PSRAM with a lot else, Wi-Fi for example. 0 = as it is.
+struct LB_RgbScan {
+  uint32_t pclkHz;       // pixel clock
+  uint16_t vsBack;       // lines between the vertical sync and the picture
+  uint8_t  dmaCopies;    // DMA channels that refill the scan-out in place of the CPU, 1 to 4
+  uint8_t  bounceLines;  // lines in each of the two buffers in internal RAM; height / lines must be even
+};
+
 class LB_Display : private LB_TFTPanel, public LB_Canvas {
  public:
   /*
@@ -173,6 +181,13 @@ class LB_Display : private LB_TFTPanel, public LB_Canvas {
   void printResolutions(Print &out = Serial) const;
   // The refresh rate of the resolution in use (0 on a panel with a controller).
   float refreshHz() const;
+  // An RGB picture that jumps sideways or shows stripes while Wi-Fi or another
+  // task is busy is not refilled from PSRAM in time. Before begin():
+  //     display.setRgbScan({20000000, 40, 2, 20});   // pixel clock, back porch, DMA copies, lines
+  // Two DMA copies take the work off the CPU; a slower clock needs less of the
+  // PSRAM. 20 lines of 1024 pixels take 80 KB of internal RAM. false on a panel
+  // that is not RGB, or after begin(). After setResolution(), if you use both.
+  bool setRgbScan(const LB_RgbScan &scan);
   // The pixel clock of the resolution in use, in Hz (0 on a panel with a controller).
   uint32_t pixelClockHz() const { return rgb() ? _rgbBoard.pclkHz : 0; }
 

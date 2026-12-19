@@ -63,6 +63,8 @@ struct LB_RgbBoard {
   int8_t   i2cSda, i2cScl;          // its I2C pins
   uint8_t  i2cAddr;                 // its 7-bit address
   int8_t   i2sBclk, i2sWs, i2sDout; // the board's I2S audio input (HDMI sound), -1 = none
+  // How the scan-out is refilled, see LB_RgbScan. Not in the table: 0 = the CPU does it, and the driver picks the lines.
+  uint8_t  dmaCopies, bounceLines;
 };
 
 // A loose 8-bit parallel module: its own pins, -1 = tied off on the module.

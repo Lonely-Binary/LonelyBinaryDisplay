@@ -54,6 +54,7 @@ private:
   void *_handle = nullptr;   /* esp_lcd_panel_handle_t, kept opaque here */
   uint16_t *_fb = nullptr;
   uint16_t *_fb2 = nullptr;      /* second buffer, when there was PSRAM for it */
+  bool _ownFb = false;           /* refilled by DMA: the buffers are ours, not esp_lcd's */
   void *_vsync = nullptr;        /* SemaphoreHandle_t, given at every vertical blank */
   void sync(int16_t x, int16_t y, int16_t w, int16_t h);
 };
