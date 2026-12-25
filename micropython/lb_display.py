@@ -94,7 +94,7 @@ class LBDisplay:
         kw = dict(dc=Pin(w["dc"]), cs=Pin(w["cs"]), rst=Pin(w["rst"]),
                   width=p["width"], height=p["height"],
                   rotation=p["rotation"],
-                  xstart=p["xstart"], ystart=p["ystart"],
+                  offsets=self._offsets(),
                   bgr=p["bgr"], invert=p["invert"],
                   flip_x=p["flip_x"], flip_y=p["flip_y"])
 
@@ -115,6 +115,20 @@ class LBDisplay:
         self._backlight_begin()
         self.backlight(255)
         return self.tft
+
+    def _offsets(self):
+        """The panel's (col1, row1, col2, row2). An xstart or ystart changed
+        on a copy of the panel dict wins, in all four rotations."""
+        p = self.panel
+        xs, ys = p["xstart"], p["ystart"]
+        col1, row1, col2, row2 = p.get("offsets") or (xs, ys, xs, ys)
+        # The table's own xstart / ystart are always col2 / row1 (see
+        # tools/gen_panels.py), so anything else was set by the sketch.
+        if xs != col2:
+            col1 = col2 = xs
+        if ys != row1:
+            row1 = row2 = ys
+        return col1, row1, col2, row2
 
     def gfx(self):
         """The drawing surface. Same name as the Arduino API."""
@@ -218,11 +232,25 @@ class LBDisplay:
 
         t.fill(BLACK)
         bars = (RED, GREEN, BLUE, YELLOW, MAGENTA, CYAN, WHITE, 0x8410)
-        top = h // 3
+
+        # The text goes in rows from the top, and the bars start below it.
+        # Where three rows would take over half the height (the 76 px tall 2.25
+        # inch), the name and the size share one.
+        def bottom(rows):
+            return 4 + sum(8 * scale + 2 for _, scale in rows)
+
+        name, size = self.panel["name"], "{}x{}".format(w, h)
+        title = ("LonelyBinary", 2 if w >= 200 else 1)
+        rows = [title, (name, 1), (size, 1)]
+        if bottom(rows) > h // 2:
+            rows = [title, (name + "  " + size, 1)]
+
+        top = max(h // 3, bottom(rows))
         bar_h = (h - top) // 8
         for i, c in enumerate(bars):
             t.fill_rect(0, top + i * bar_h, w, bar_h, c)
 
-        t.text("LonelyBinary", 4, 6, WHITE, scale=2 if w >= 200 else 1)
-        t.text(self.panel["name"], 4, top - 22, WHITE)
-        t.text("{}x{}".format(w, h), 4, top - 12, WHITE)
+        y = 4
+        for text, scale in rows:
+            t.text(text, 4, y, WHITE, scale=scale)
+            y += 8 * scale + 2

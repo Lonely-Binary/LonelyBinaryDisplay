@@ -32,6 +32,10 @@ panel["invert"] = False         # black coming out white
 d = LBDisplay(panel)
 ```
 
+So do the offsets of the glass in the controller's memory. `set_rotation()`
+picks the right ones for each rotation, and an `xstart` or `ystart` you set on
+the copy is used in all four instead.
+
 Your own wiring, same rule — copy the default, change what differs:
 
 ```python
