@@ -35,8 +35,8 @@ The lessons are the same for both kits. You change one line to match your displa
    board has a matching 15-pin display socket, use the ribbon cable instead.
 2. In the Arduino IDE, install **Lonely Binary Display** from the Library Manager and pick
    your board in **Tools ▸ Board**.
-3. Open **File ▸ Examples ▸ Lonely Binary Display ▸ 01_Start_Here ▸ SelfTest** (in library
-   version 0.2.0, `SelfTest` is directly in the list) and change `LB_TFT_24` to your display:
+3. Open **File ▸ Examples ▸ Lonely Binary Display ▸ 01_Start_Here ▸ SelfTest**
+   and change `LB_TFT_24` to your display:
 
    | TFT Kit | Constant | Narrow TFT Kit | Constant |
    | --- | --- | --- | --- |

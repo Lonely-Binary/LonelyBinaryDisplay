@@ -3,8 +3,8 @@
 # Examples, by product
 
 Find your display, then open the example in the Arduino IDE under
-**File ▸ Examples ▸ Lonely Binary Display**. The menu has the same folders as this page.
-(In library version 0.2.0 the examples are still in one long list, without the lessons.)
+**File ▸ Examples ▸ Lonely Binary Display**. The menu has the same folders as this page
+from library version 0.3.0 on. If you see one long list, update the library.
 
 [TFT Kit and Narrow TFT Kit](#tft-kit-and-narrow-tft-kit) · [VGA](#vga) · [HDMI](#hdmi) · [Touch](#touch) ·
 [Square](#square) · [Reflective](#reflective) · [RGB](#rgb)
