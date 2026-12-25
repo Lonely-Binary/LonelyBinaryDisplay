@@ -38,8 +38,7 @@ LB_Display display(LB_TFT_24);   // the sizes are listed under this line
 | 10 | [Notification](Lesson10_Notification/Lesson10_Notification.ino) | A message that pops up | Building a card, blinking |
 | 11 | [Clock](Lesson11_Clock/Lesson11_Clock.ino) | A clock with moving hands | `sin()` and `cos()`, keeping time |
 
-Library version 0.2.0 does not have the lessons in its Examples menu. Until the next version,
-open a lesson above, copy the code into a new sketch, and upload it.
+No lessons in your Examples menu? Update the library to 0.3.0 or later in the Library Manager.
 
 ## After lesson 11
 
