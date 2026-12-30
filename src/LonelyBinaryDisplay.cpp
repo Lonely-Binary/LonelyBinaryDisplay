@@ -151,6 +151,10 @@ bool LB_Display::setRgbScan(const LB_RgbScan &s) {
   if (s.vsBack) _rgbBoard.vsBack = s.vsBack;
   if (s.dmaCopies) _rgbBoard.dmaCopies = s.dmaCopies;
   if (s.bounceLines) _rgbBoard.bounceLines = s.bounceLines;
+  if (s.palette) {
+    _rgbBoard.palette = 1;
+    if (!_rgbBoard.dmaCopies) _rgbBoard.dmaCopies = 1;   // 256 colours are always fetched by DMA
+  }
   return true;
 }
 
@@ -247,7 +251,8 @@ bool LB_Display::begin(bool useCanvas) {
     _fb = _tft->framebuffer();
     _fbInPsram = true;
     _fbOwned = false;
-  } else if (useCanvas) {
+  } else if (useCanvas || (rgb() && _rgbBoard.palette)) {
+    // (256 colours: the driver has no RGB565 buffer to draw into, so there is always a canvas, and flush() reduces it.)
     // The panel is already at its rotation, so this is the shape the canvas
     // draws in. PSRAM first; the smaller panels also fit in internal RAM.
     const size_t bytes = (size_t)_tft->width() * _tft->height() * 2;

@@ -128,6 +128,13 @@ public:
   // RGB panels only: how many frames the scan-out has finished, how many of them took more than 2 % longer or shorter than the timing
   // says (a late refill or a restart), and the longest one in microseconds. False when the panel has none.
   virtual bool scanStats(uint32_t *frames, uint32_t *off, uint32_t *maxUs) { (void)frames; (void)off; (void)maxUs; return false; }
+  // The same scan-out, counted per refill (a part of a frame): refills that came a little late, and refills that did not come at all,
+  // so a few lines kept their old contents for one frame. False when the panel does not count them (no DMA refill).
+  virtual bool scanMissed(uint32_t *late, uint32_t *skipped) { (void)late; (void)skipped; return false; }
+  /* 256-colour scan-out (LB_RgbScan::palette). The page that is not on screen, one byte a pixel, or nullptr when the panel is not
+   * in that mode; and paletteShow(), which puts that page on screen with its 256 RGB565 colours at the next frame. */
+  virtual uint8_t *paletteBuffer() { return nullptr; }
+  virtual bool paletteShow(const uint16_t *colors) { (void)colors; return false; }
   virtual uint16_t *framebuffer2() const { return nullptr; }
   virtual void present(const uint16_t *fb) { flushFramebuffer(fb); }
 

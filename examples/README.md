@@ -57,6 +57,7 @@ Set **Tools ▸ PSRAM ▸ OPI PSRAM** first. Guide: [docs/hdmi.md](../docs/hdmi.
 | [`Hdmi08_Photo`](HDMI/Hdmi08_Photo) | A slideshow of portraits | `drawJpg`; `make_photos.py` for your own pictures |
 | [`Hdmi09_Dashboard`](HDMI/Hdmi09_Dashboard) | A status board for the ESP32-S3 | Tiles, big numbers, bars, sparklines |
 | [`Hdmi10_LVGL`](HDMI/Hdmi10_LVGL) | A full widget dashboard | LVGL (needs *Lonely Binary LVGL*) |
+| [`Hdmi11_WiFi`](HDMI/Hdmi11_WiFi) | A clock from the internet | Wi-Fi with a clean picture: 256 colours, `scanMissed()` |
 
 ## Touch
 
