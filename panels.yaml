@@ -122,9 +122,9 @@ wiring_par8:
 #        precise for device_info while the name in a sketch stays readable.
 #
 # offsets: [col1, row1, col2, row2]
-#   Arduino_GFX takes two pairs: pair 1 applies at rotation 0/2, pair 2 at 1/3.
-#   The MicroPython driver takes a single xstart/ystart — the generator picks
-#   the pair matching the panel's default `rotation`.
+#   Pair 1 is the gap before the glass in controller RAM, pair 2 the gap after
+#   it. Both drivers pick per rotation: col1 applies at 0 and 3, col2 at 1 and
+#   2; row1 at 0 and 1, row2 at 2 and 3 (LB_TFT::setRotation()).
 #
 # bgr / invert / flip_x / flip_y are panel facts. `invert` is the single
 # inversion flag: Arduino_GFX spells the same thing `ips` in its constructors

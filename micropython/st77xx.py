@@ -15,7 +15,7 @@ Pick the class that matches your display's driver IC:
 
     Size       Resolution  Class          Extras needed
     0.96 inch  80 x 160    ST7735         xstart=24, bgr=True, invert=False
-    1.14 inch  135 x 240   ST7789         rotation=1, xstart=53, ystart=40
+    1.14 inch  135 x 240   ST7789         rotation=1, offsets=(52, 40, 53, 40)
     1.8 inch   128 x 160   ST7735         flip_x=True, flip_y=True
     1.9 inch   170 x 320   ST7789         rotation=1, xstart=35
     2.0 inch   240 x 320   ST7789         (defaults)
@@ -95,7 +95,7 @@ class ST77xx:
 
     def __init__(self, spi, width, height, dc, cs, rst=None,
                  rotation=0, bgr=False, invert=True, xstart=0, ystart=0,
-                 flip_x=False, flip_y=False):
+                 flip_x=False, flip_y=False, offsets=None):
         """
         spi      - a machine.SPI already configured (mode 0, MOSI + SCK only)
         width    - panel width in pixels at rotation 0 (portrait)
@@ -113,6 +113,11 @@ class ST77xx:
         flip_x   - True if the picture is mirrored left-right on your panel
         flip_y   - True if the picture is mirrored top-bottom
                    (set both for a panel that shows everything upside-down)
+        offsets  - (col1, row1, col2, row2), for glass that is not centred in
+                   the controller RAM: pair 1 is the gap before the glass, pair
+                   2 the gap after it, and set_rotation() picks between them.
+                   Replaces xstart / ystart, which are the same in every
+                   rotation.
         """
         self.spi = spi
         self.dc = dc
@@ -125,8 +130,7 @@ class ST77xx:
 
         self._pw = width    # physical (rotation 0) size
         self._ph = height
-        self._xs = xstart
-        self._ys = ystart
+        self._offsets = offsets or (xstart, ystart, xstart, ystart)
         self.bgr = bgr
         self.invert = invert
         self._madctl_xor = self._MADCTL_XOR
@@ -143,8 +147,7 @@ class ST77xx:
         self.rotation = 0
         self.width = width
         self.height = height
-        self._xoff = xstart
-        self._yoff = ystart
+        self._xoff, self._yoff = self._offsets[:2]
 
         self.init()
         self.set_rotation(rotation)
@@ -216,12 +219,19 @@ class ST77xx:
         madctl ^= self._madctl_xor
         if self.bgr:
             madctl |= _MADCTL_BGR
-        if r & 1:  # landscape: swap width/height and the RAM offsets
+        if r & 1:  # landscape: swap width and height
             self.width, self.height = self._ph, self._pw
-            self._xoff, self._yoff = self._ys, self._xs
         else:
             self.width, self.height = self._pw, self._ph
-            self._xoff, self._yoff = self._xs, self._ys
+        # Same pairing as LB_TFT::setRotation() in the Arduino library: turning
+        # the scan moves which side's gap comes first.
+        col1, row1, col2, row2 = self._offsets
+        self._xoff, self._yoff = (
+            (col1, row1),
+            (row1, col2),
+            (col2, row2),
+            (row2, col1),
+        )[r]
         self.rotation = r
         self._cmd(_MADCTL, bytes([madctl]))
 
