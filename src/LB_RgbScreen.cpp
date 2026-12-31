@@ -42,22 +42,198 @@ static int s_copies = 0;                                             // 0 = the 
 static uint16_t *volatile s_show = nullptr, *volatile s_next = nullptr;   // being scanned out; from the next frame on
 static SemaphoreHandle_t s_swapped = nullptr;                        // given when s_next is taken over
 static volatile int32_t s_open = 0;                                  // copies that are not finished
+static volatile uint32_t s_late = 0, s_skipped = 0;                  // refills that came late; refills left out (scanMissed)
 
 static bool IRAM_ATTR lb_rgb_copied(async_memcpy_handle_t, async_memcpy_event_t *, void *) {
   __atomic_fetch_sub(&s_open, 1, __ATOMIC_RELAXED);
   return false;
 }
 
+
+// ---- 256 colours (LB_RgbScan::palette) ----
+// At 800 x 600 the scan-out reads 48 MB/s of RGB565 from the PSRAM, of about 70 MB/s it has when nothing else uses it. With Wi-Fi
+// working that is not enough: refills come late, and a band of lines shows last frame's contents (measured on the HDMI board, 2026-12:
+// about 5500 missed refills a minute during a download; none in 44 minutes with the scheme below). So the picture is kept in the PSRAM
+// as one byte a pixel, which halves what is read. Two DMA channels fetch it into two small buffers in internal RAM, one refill ahead,
+// and the refill interrupt expands that through a 256-entry table into the bounce buffer. The cost is CPU on the core that runs the
+// interrupt: about 80 % of it at 800 x 600 and 50 Hz.
+// The GDMA calls used here are those of ESP-IDF 6 (Arduino core 4.x).
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+#define LB_RGB_PALETTE 1
+#include <esp_cpu.h>
+#include <esp_private/gdma.h>
+#include <hal/dma_types.h>
+
+static constexpr int PAL_NODES = 40, PAL_CHUNK = 4032;   // one DMA descriptor carries at most 4095 bytes; 4032 = 63 x 64
+struct PalFetch { gdma_channel_handle_t tx, rx; dma_descriptor_t *td, *rd; volatile bool busy; };
+static PalFetch s_fetch[2] = {};
+struct PalStage { uint8_t *mem; volatile int pos; };             // internal RAM: the pixels of one refill, and where in the frame
+static PalStage s_stage[2] = {};
+static struct { uint8_t *buf; int pos; } s_bounce[2] = {};       // what each bounce buffer holds now
+static uint8_t *s_page[2] = {};                                  // the two pages in PSRAM
+static uint8_t *volatile s_pal = nullptr;                        // the page being scanned out; nullptr = not in this mode
+static uint8_t *volatile s_palNext = nullptr;                    // taken over at the end of the frame
+static uint16_t DRAM_ATTR s_lutA[256], s_lutB[256];
+static const uint16_t *volatile s_lut = s_lutA;                  // the colours in use
+static const uint16_t *volatile s_lutNext = nullptr;             // taken over at the first refill of a frame
+static volatile uint32_t s_palBytes = 0;
+static int s_palBlock = 0;                                       // pixels in one bounce buffer
+
+static bool IRAM_ATTR lb_pal_fetched(gdma_channel_handle_t, gdma_event_data_t *, void *ctx) {
+  ((PalFetch *)ctx)->busy = false;
+  return false;
+}
+
+static void lb_pal_end() {
+  for (PalFetch &f : s_fetch) {
+    if (f.tx) { gdma_disconnect(f.tx); gdma_del_channel(f.tx); }
+    if (f.rx) { gdma_disconnect(f.rx); gdma_del_channel(f.rx); }
+    heap_caps_free(f.td);
+    heap_caps_free(f.rd);
+    f = {};
+  }
+  for (PalStage &g : s_stage) { heap_caps_free(g.mem); g = {}; }
+  for (uint8_t *&p : s_page) { heap_caps_free(p); p = nullptr; }
+  s_bounce[0] = {};
+  s_bounce[1] = {};
+  s_pal = nullptr;
+  s_palNext = nullptr;
+  s_lutNext = nullptr;
+}
+
+static bool lb_pal_begin(int w, int h, int blockPx) {
+  const size_t n = (size_t)w * h;
+  for (PalFetch &f : s_fetch) {
+    gdma_channel_alloc_config_t a = {};
+    if (gdma_new_ahb_channel(&a, &f.tx, &f.rx) != ESP_OK) return false;
+    gdma_trigger_t t = GDMA_MAKE_TRIGGER(GDMA_TRIG_PERIPH_M2M, 0);
+    uint32_t mask = 0;
+    gdma_get_free_m2m_trig_id_mask(f.tx, &mask);
+    if (!mask) return false;
+    t.instance_id = __builtin_ctz(mask);
+    if (gdma_connect(f.rx, t) != ESP_OK || gdma_connect(f.tx, t) != ESP_OK) return false;
+    gdma_strategy_config_t st = {};
+    st.eof_till_data_popped = true;
+    gdma_apply_strategy(f.tx, &st);
+    gdma_apply_strategy(f.rx, &st);
+    gdma_transfer_config_t c = {};
+    c.max_data_burst_size = 64;
+    c.access_ext_mem = true;
+    if (gdma_config_transfer(f.tx, &c) != ESP_OK || gdma_config_transfer(f.rx, &c) != ESP_OK) return false;
+    gdma_rx_event_callbacks_t cb = {};
+    cb.on_recv_eof = lb_pal_fetched;
+    if (gdma_register_rx_event_callbacks(f.rx, &cb, &f) != ESP_OK) return false;
+    f.td = (dma_descriptor_t *)heap_caps_calloc(PAL_NODES, sizeof(dma_descriptor_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    f.rd = (dma_descriptor_t *)heap_caps_calloc(PAL_NODES, sizeof(dma_descriptor_t), MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!f.td || !f.rd) return false;
+  }
+  if (blockPx > PAL_NODES * PAL_CHUNK) return false;
+  for (PalStage &g : s_stage) {
+    g.mem = (uint8_t *)heap_caps_aligned_alloc(64, blockPx, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    g.pos = -1;
+    if (!g.mem) return false;
+  }
+  for (int i = 0; i < 256; i++) {                               // the fixed colours of flush(): 3 bits red, 3 green, 2 blue
+    const int R = i >> 5, G = i >> 2 & 7, B = i & 3;
+    s_lutA[i] = (R * 31 / 7) << 11 | (G * 63 / 7) << 5 | B * 31 / 3;
+  }
+  s_lut = s_lutA;
+  for (uint8_t *&p : s_page) {
+    p = (uint8_t *)heap_caps_aligned_calloc(64, 1, n, MALLOC_CAP_SPIRAM);
+    if (!p) return false;
+    esp_cache_msync(p, n, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+  }
+  s_palBytes = n;
+  s_palBlock = blockPx;
+  s_pal = s_page[0];
+  return true;
+}
+
+static void IRAM_ATTR lb_pal_list(dma_descriptor_t *d, uint8_t *p, int len) {
+  for (;; d++) {
+    const int n = len < PAL_CHUNK ? len : PAL_CHUNK;
+    len -= n;
+    d->dw0.size = n;
+    d->dw0.length = n;
+    d->dw0.err_eof = 0;
+    d->dw0.suc_eof = len == 0;
+    d->dw0.owner = DMA_DESCRIPTOR_BUFFER_OWNER_DMA;
+    d->buffer = p;
+    d->next = len ? d + 1 : nullptr;
+    p += n;
+    if (!len) return;
+  }
+}
+
+static void IRAM_ATTR lb_pal_fetch(int j, int pos, int n) {      // PSRAM -> internal RAM; does not wait for it
+  PalFetch &f = s_fetch[j];
+  if (f.busy) return;
+  s_stage[j].pos = pos;
+  lb_pal_list(f.td, s_pal + pos, n);
+  lb_pal_list(f.rd, s_stage[j].mem, n);
+  f.busy = true;
+  gdma_start(f.rx, (intptr_t)f.rd);
+  gdma_start(f.tx, (intptr_t)f.td);
+}
+
+static void IRAM_ATTR __attribute__((optimize("O3"))) lb_pal_expand(uint16_t *to, const uint8_t *from, int n) {
+  const uint16_t *lut = s_lut;
+  const uint32_t *f = (const uint32_t *)from;
+  uint32_t *t = (uint32_t *)to;
+  for (n >>= 2; n; n--) {
+    const uint32_t v = *f++;
+    const uint32_t a = lut[v & 255], b = lut[v >> 8 & 255], c = lut[v >> 16 & 255], d = lut[v >> 24];
+    t[0] = a | b << 16;
+    t[1] = c | d << 16;
+    t += 2;
+  }
+}
+
+static constexpr uint32_t PAL_WAIT = 240 * 250;                  // CPU cycles: 250 us at 240 MHz
+
+static void IRAM_ATTR lb_pal_refill(uint8_t *to, int pos, int len) {
+  const int n = len / 2, j = (pos / n) & 1;                      // pos in pixels, len in bytes of RGB565
+  const uint32_t t0 = esp_cpu_get_cycle_count();
+  const int b = s_bounce[0].buf == to || !s_bounce[0].buf ? 0 : 1;
+  // At every vertical blank the driver asks for the first two refills once more: they are in the buffers already.
+  if (s_bounce[b].buf == to && s_bounce[b].pos == pos && pos < 2 * n) return;
+  PalStage &g = s_stage[j];
+  if (g.pos != pos) {
+    while (s_fetch[j].busy && esp_cpu_get_cycle_count() - t0 < PAL_WAIT) {}
+    lb_pal_fetch(j, pos, n);
+  }
+  if (s_fetch[j].busy) {
+    s_late = s_late + 1;                                         // not there yet: wait a little
+    while (s_fetch[j].busy && esp_cpu_get_cycle_count() - t0 < PAL_WAIT) {}
+  }
+  const bool ok = !s_fetch[j].busy && g.pos == pos;
+  if (!ok) { s_skipped = s_skipped + 1; s_bounce[b].pos = -1; }  // too late: this band keeps its old contents
+  const int next = pos + n >= (int)s_palBytes ? 0 : pos + n;
+  if (next == 0 && s_palNext) { s_pal = s_palNext; s_palNext = nullptr; }                      // a new page: the next frame reads it
+  else if (pos == 0 && s_lutNext && !s_palNext) { s_lut = s_lutNext; s_lutNext = nullptr; }    // and its colours, from its first refill
+  lb_pal_fetch(1 - j, next, n);                                  // the next refill is fetched while this one is expanded
+  if (ok) {
+    lb_pal_expand((uint16_t *)to, g.mem, n);
+    s_bounce[b].buf = to;
+    s_bounce[b].pos = pos;
+  }
+}
+#endif   // ESP-IDF 6
+
 static bool IRAM_ATTR lb_rgb_refill(esp_lcd_panel_handle_t, void *buf, int pos, int len, void *) {
   BaseType_t woken = pdFALSE;
   uint8_t *to = (uint8_t *)buf;
+#ifdef LB_RGB_PALETTE
+  if (s_pal) { lb_pal_refill(to, pos, len); return false; }
+#endif
+  if (s_open > 0) s_late = s_late + 1;
   if (pos == 0) {
     s_show = s_next;
     xSemaphoreGiveFromISR(s_swapped, &woken);
     memcpy(to, s_show, 2048);   // the scan-out takes these at once, before a copy has begun
   }
   // Far behind (PSRAM is very busy): leave out this one, so that the next ones are in time again.
-  if (s_open > 6 * s_copies) return woken == pdTRUE;
+  if (s_open > 6 * s_copies) { s_skipped = s_skipped + 1; return woken == pdTRUE; }
   const uint8_t *from = (const uint8_t *)(s_show + pos);
   const int part = (len / s_copies + 63) & ~63;
   for (int i = 0; i < s_copies && len > 0; i++) {
@@ -104,6 +280,9 @@ LB_RgbScreen::~LB_RgbScreen() {
   if (_ownFb) {
     for (int i = 0; i < 100 && s_open > 0; i++) vTaskDelay(1);   // the copies that are still on their way
     lb_rgb_copies_end();
+#ifdef LB_RGB_PALETTE
+    if (_pal) lb_pal_end();
+#endif
     heap_caps_free(_fb);
     heap_caps_free(_fb2);
   }
@@ -185,7 +364,24 @@ bool LB_RgbScreen::begin(int32_t, bool, bool) {
 
   const size_t frameBytes = (size_t)_w * _h * 2;
   void *fb = nullptr, *fb2 = nullptr;
-  if (b->dmaCopies && cfg.bounce_buffer_size_px) {
+  if (b->palette) {
+#ifdef LB_RGB_PALETTE
+    // No 16-bit frame buffer at all: two pages of one byte a pixel, and the refill expands them (lb_pal_refill).
+    if (cfg.bounce_buffer_size_px && lb_pal_begin(_w, _h, (int)cfg.bounce_buffer_size_px)) {
+      _ownFb = true;
+      _pal = true;
+      cfg.flags.no_fb = 1;
+      cfg.num_fbs = 0;
+    } else {
+      lb_pal_end();
+      Serial.println(F("[LB_RgbScreen] 256 colours: no DMA channel or no memory (Tools > PSRAM > OPI PSRAM), or a directScan panel."));
+      return false;
+    }
+#else
+    Serial.println(F("[LB_RgbScreen] 256 colours need Arduino core 4.x (ESP-IDF 6)."));
+    return false;
+#endif
+  } else if (b->dmaCopies && cfg.bounce_buffer_size_px) {
     fb = heap_caps_aligned_calloc(64, 1, frameBytes, MALLOC_CAP_SPIRAM);
     if (fb && lb_rgb_copies_begin(b->dmaCopies)) {
       fb2 = heap_caps_aligned_calloc(64, 1, frameBytes, MALLOC_CAP_SPIRAM);   // without it the picture may tear, no more
@@ -204,7 +400,7 @@ bool LB_RgbScreen::begin(int32_t, bool, bool) {
 
   esp_lcd_panel_handle_t h = nullptr;
   esp_err_t err = esp_lcd_new_rgb_panel(&cfg, &h);
-  if (err == ESP_ERR_NO_MEM && _ownFb && bounceLines > 10 && _h % 20 == 0) {
+  if (err == ESP_ERR_NO_MEM && _ownFb && !_pal && bounceLines > 10 && _h % 20 == 0) {
     cfg.bounce_buffer_size_px = (size_t)_w * 10;   // little internal memory left
     err = esp_lcd_new_rgb_panel(&cfg, &h);
   }
@@ -218,9 +414,13 @@ bool LB_RgbScreen::begin(int32_t, bool, bool) {
                   err == ESP_ERR_NO_MEM ? " - the framebuffer needs PSRAM: Tools > PSRAM > OPI PSRAM" : "");
     if (_ownFb) {
       lb_rgb_copies_end();
+#ifdef LB_RGB_PALETTE
+      if (_pal) lb_pal_end();
+#endif
       heap_caps_free(fb);
       heap_caps_free(fb2);
       _ownFb = false;
+      _pal = false;
     }
     return false;
   }
@@ -236,7 +436,7 @@ bool LB_RgbScreen::begin(int32_t, bool, bool) {
   {
     if (fb) memset(fb, 0, frameBytes);
     if (fb2) memset(fb2, 0, frameBytes);
-    if (_ownFb) esp_cache_msync(fb, frameBytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+    if (_ownFb && fb) esp_cache_msync(fb, frameBytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
   }
   esp_lcd_panel_init(h);
   _handle = h;
@@ -275,6 +475,7 @@ void LB_RgbScreen::sync(int16_t x, int16_t y, int16_t w, int16_t h) {
 #if SOC_LCD_RGB_SUPPORTED
   if (!_handle || w <= 0 || h <= 0) return;
   const int16_t W = _w;
+  if (!_fb) return;   // 256 colours: there is no 16-bit buffer, see flushFramebuffer()
   if (x == 0 && y == 0 && w == W && h == _h) {
     if (_ownFb) esp_cache_msync(_fb, (size_t)W * h * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
     else esp_lcd_panel_draw_bitmap((esp_lcd_panel_handle_t)_handle, 0, 0, W, h, _fb);
@@ -320,6 +521,7 @@ void LB_RgbScreen::pushImage(int16_t x, int16_t y, int16_t w, int16_t h, const u
 void LB_RgbScreen::present(const uint16_t *fb) {
 #if SOC_LCD_RGB_SUPPORTED
   if (!_handle || !fb) return;
+  if (_pal) { flushFramebuffer(fb); return; }
   if (_ownFb) {
     esp_cache_msync((void *)fb, (size_t)_w * _h * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
     s_next = (uint16_t *)fb;
@@ -336,8 +538,58 @@ void LB_RgbScreen::present(const uint16_t *fb) {
 void LB_RgbScreen::flushFramebuffer(const uint16_t *fb) {
   // The canvas and LVGL draw straight into our framebuffer, so there is
   // nothing to copy - only the cache to write back.
+#ifdef LB_RGB_PALETTE
+  if (_pal) {
+    // The canvas is RGB565 in the caller's memory: reduce it to the 256 fixed colours, into the page on screen, a line at a time.
+    if (!fb || !s_pal) return;
+    for (int y = 0; y < _h; y++) {
+      const uint16_t *f = fb + (size_t)y * _w;
+      uint8_t *t = s_pal + (size_t)y * _w;
+      for (int x = 0; x < _w; x++) { const uint16_t c = f[x]; t[x] = (c >> 8 & 0xE0) | (c >> 6 & 0x1C) | (c >> 3 & 3); }
+      esp_cache_msync(t, _w, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+    }
+    return;
+  }
+#endif
   if (fb == _fb) sync(0, 0, _w, _h);
   else pushImage(0, 0, _w, _h, fb);
+}
+
+bool LB_RgbScreen::scanMissed(uint32_t *late, uint32_t *skipped) {
+#if SOC_LCD_RGB_SUPPORTED
+  if (late) *late = s_late;
+  if (skipped) *skipped = s_skipped;
+  return _ownFb;
+#else
+  (void)late; (void)skipped; return false;
+#endif
+}
+
+uint8_t *LB_RgbScreen::paletteBuffer() {
+#ifdef LB_RGB_PALETTE
+  if (_pal) return s_pal == s_page[0] ? s_page[1] : s_page[0];
+#endif
+  return nullptr;
+}
+
+// Write the page back to the PSRAM, then let the refill interrupt take it over at the end of the frame it is in: the page first, its
+// colours at the first refill of the next frame, so no line is ever shown with the other page's colours.
+bool LB_RgbScreen::paletteShow(const uint16_t *colors) {
+#ifdef LB_RGB_PALETTE
+  if (!_pal || !colors) return false;
+  uint8_t *back = paletteBuffer();
+  for (size_t at = 0; at < s_palBytes; at += 4096)   // in small pieces: one long write-back keeps interrupts off too long
+    esp_cache_msync(back + at, s_palBytes - at < 4096 ? s_palBytes - at : 4096, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+  uint16_t *to = s_lut == s_lutA ? s_lutB : s_lutA;
+  memcpy(to, colors, sizeof s_lutA);
+  s_lutNext = to;
+  s_palNext = back;
+  for (int i = 0; i < 200 && (s_palNext || s_lutNext); i++) vTaskDelay(1);
+  return !s_palNext && !s_lutNext;
+#else
+  (void)colors;
+  return false;
+#endif
 }
 
 bool LB_RgbScreen::scanStats(uint32_t *frames, uint32_t *off, uint32_t *maxUs) {

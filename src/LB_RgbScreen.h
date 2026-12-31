@@ -46,6 +46,9 @@ public:
   uint16_t *framebuffer2() const override { return _fb2; }
   bool scanStats(uint32_t *frames, uint32_t *off, uint32_t *maxUs) override;
   void present(const uint16_t *fb) override;
+  bool scanMissed(uint32_t *late, uint32_t *skipped) override;
+  uint8_t *paletteBuffer() override;
+  bool paletteShow(const uint16_t *colors) override;
 
 private:
   const LB_PanelDef *_panel;
@@ -55,6 +58,7 @@ private:
   uint16_t *_fb = nullptr;
   uint16_t *_fb2 = nullptr;      /* second buffer, when there was PSRAM for it */
   bool _ownFb = false;           /* refilled by DMA: the buffers are ours, not esp_lcd's */
+  bool _pal = false;             /* 256 colours: no 16-bit buffer at all, see lb_pal_* in the .cpp */
   void *_vsync = nullptr;        /* SemaphoreHandle_t, given at every vertical blank */
   void sync(int16_t x, int16_t y, int16_t w, int16_t h);
 };

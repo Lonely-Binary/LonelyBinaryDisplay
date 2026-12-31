@@ -84,6 +84,76 @@ standard (Philips) I2S with 32-bit slots and the sample in the top 16 bits.
 `Hdmi07_Sound` plays a tune with nothing but the ESP32's own I2S driver; for
 MP3s the ESP32-audioI2S library plays to the same three pins.
 
+## Wi-Fi and the picture (`LB_HDMI_RGB`)
+
+**With Wi-Fi on, use 256 colours.** In full colour the picture shows bands of
+lines that flicker whenever Wi-Fi is busy; in 256 colours it stays clean.
+
+```cpp
+display.setResolution(800, 600, 50);
+display.setRgbScan({0, 0, 1, 20, 1});   // DMA refill, 20 lines, and the last 1 = 256 colours
+display.begin(true);                    // draw as always, then flush()
+```
+
+Why: there is no screen memory in an HDMI monitor, so the board sends every
+pixel of every frame out of its PSRAM, 50 times a second. At 800 x 600 in full
+colour that is 48 MB every second, of about 70 MB the PSRAM can deliver. Wi-Fi
+uses the same PSRAM. When both want it, a part of a frame is not ready in time
+and the screen shows that band as it was a frame ago. In 256 colours the
+picture is kept as one byte a pixel, half as much to read, and the board turns
+each byte into a colour on its way out.
+
+Measured on the board, Wi-Fi connected and downloading the whole time:
+
+| Mode | Missed parts of a frame | On the screen |
+|---|---|---|
+| 800 x 600, full colour, CPU refill (the default) | about a third of all frames late | jumps and stripes |
+| 800 x 600, full colour, DMA refill | about 5500 a minute | bands flicker |
+| 800 x 600, full colour, Wi-Fi nearly idle | about 30 a minute | a flicker every 2 seconds |
+| **800 x 600 @ 50, 256 colours** | **0 in 44 minutes** (5 in the first second) | **clean** |
+| **720 x 576 @ 50, 256 colours** | **0** | **clean** |
+
+What you give up:
+
+- **Colours.** Drawing calls and `flush()` use 256 fixed colours: 8 levels of
+  red, 8 of green, 4 of blue. Text, shapes and charts in plain colours look as
+  before; photos and gradients show steps. For pictures, make each page with
+  its own best 256 colours on a computer and show it with `paletteBuffer()`
+  and `paletteShow()` (below): with dithering a photo looks close to full
+  colour.
+- **One core is busy.** Turning bytes into colours takes about 80 % of one
+  core at 800 x 600. Your sketch runs on the other one, and drawing is slower.
+- **Arduino core 4.x** is needed; on 3.x `begin()` returns false and says so.
+- No LVGL in this mode yet, and no `framebuffer2()` / `present()`.
+
+Whole pages with their own colours, for a picture made elsewhere:
+
+```cpp
+uint8_t *page = display.paletteBuffer();   // the page that is NOT on screen: width x height bytes
+// ... fill page[] with colour numbers 0..255, and colors[256] with their RGB565 values ...
+display.paletteShow(colors);               // page and colours change together, between two frames
+```
+
+Check a screen you cannot see with `scanMissed()`: `skipped` counts the parts
+of a frame that were not ready. Expect a few in the first second after
+start-up and then very few: a screen in daily use (a page from a server every
+10 seconds, sound now and then) counted 17 in over two hours.
+
+```cpp
+uint32_t late, skipped;
+display.scanMissed(&late, &skipped);
+```
+
+Also worth knowing:
+
+- A weak Wi-Fi signal makes it worse (more retries): the same board went from
+  1 missed part every 40 s at -62 dBm to none at -30 dBm. `WiFi.setSleep(false)`
+  helps too.
+- Writing to flash (OTA, Preferences, LittleFS) stops the PSRAM for a moment:
+  the picture may flicker once while it happens.
+- 640 x 480 with a 25.175 MHz clock was not accepted by the two monitors
+  tried; 800 x 600 and 720 x 576 were. Example: `Hdmi11_WiFi`.
+
 ## Plugging and unplugging
 
 The SiI9022A's reset is tied to the board's RST button, not to a GPIO, and its
@@ -118,6 +188,7 @@ Start at the top and go down: each one adds one idea to the ones before.
 | `Hdmi08_Photo` | A slideshow of portraits | `drawJpg`; `make_photos.py` for your own pictures |
 | `Hdmi09_Dashboard` | A status board for the ESP32-S3 | Tiles, big numbers, bars, sparklines |
 | `Hdmi10_LVGL` | A full widget dashboard | LVGL (needs *Lonely Binary LVGL*) |
+| `Hdmi11_WiFi` | A clock from the internet | Wi-Fi with a clean picture: 256 colours, `scanMissed()` |
 
 The `Vga*` examples run on the HDMI boards too: change the constant and the
 pin block at the top.

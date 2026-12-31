@@ -64,6 +64,7 @@ struct LB_RgbScan {
   uint16_t vsBack;       // lines between the vertical sync and the picture
   uint8_t  dmaCopies;    // DMA channels that refill the scan-out in place of the CPU, 1 to 4
   uint8_t  bounceLines;  // lines in each of the two buffers in internal RAM; height / lines must be even
+  uint8_t  palette;      // 1 = 256 colours: half the PSRAM traffic, the mode that stays clean with Wi-Fi on (docs/hdmi.md)
 };
 
 class LB_Display : private LB_TFTPanel, public LB_Canvas {
@@ -187,7 +188,25 @@ class LB_Display : private LB_TFTPanel, public LB_Canvas {
   // Two DMA copies take the work off the CPU; a slower clock needs less of the
   // PSRAM. 20 lines of 1024 pixels take 80 KB of internal RAM. false on a panel
   // that is not RGB, or after begin(). After setResolution(), if you use both.
+  //
+  // 256 colours, for a picture that must stay clean while Wi-Fi is working
+  // (the HDMI board at 800 x 600, see docs/hdmi.md). The picture is kept in
+  // PSRAM as one byte a pixel, so the scan-out reads half as much:
+  //     display.setRgbScan({0, 0, 1, 20, 1});          // the last 1 = 256 colours
+  //     display.begin(true);                           // true = draw into a canvas
+  // Then draw as always and flush(): the colours are reduced to 256 fixed
+  // ones (3 bits red, 3 green, 2 blue). Or bring whole pages with their own
+  // 256 colours, see paletteBuffer(). Needs Arduino core 4.x on an ESP32-S3.
   bool setRgbScan(const LB_RgbScan &scan);
+  // 256-colour mode only. paletteBuffer() is the page that is NOT on screen:
+  // width() x height() bytes, one colour number a pixel; nullptr in any other
+  // mode. Fill it, then paletteShow(colors) with that page's 256 RGB565
+  // colours: the whole page and its colours change together at the next
+  // frame. false when it did not within 200 ms. Drawing calls and flush()
+  // write to the page on screen with the fixed colours, so use one way or the
+  // other, not both.
+  uint8_t *paletteBuffer() { return _tft ? _tft->paletteBuffer() : nullptr; }
+  bool paletteShow(const uint16_t *colors) { return _tft && _tft->paletteShow(colors); }
   // The pixel clock of the resolution in use, in Hz (0 on a panel with a controller).
   uint32_t pixelClockHz() const { return rgb() ? _rgbBoard.pclkHz : 0; }
 
@@ -335,6 +354,11 @@ class LB_Display : private LB_TFTPanel, public LB_Canvas {
   void present(const uint16_t *buf) { if (_tft) _tft->present(buf); }
   // RGB panels: frames scanned out, frames whose length was off by more than 2 % (a late refill), the longest in microseconds.
   bool scanStats(uint32_t *frames, uint32_t *off, uint32_t *maxUs) { return _tft && _tft->scanStats(frames, off, maxUs); }
+  // The same, counted per refill, with DMA copies or 256 colours: `late` came
+  // a little late, `skipped` did not come, and a band of lines showed its old
+  // contents for one frame. A picture that stays clean has skipped at 0 after
+  // the first second. false when the panel does not count them.
+  bool scanMissed(uint32_t *late, uint32_t *skipped) { return _tft && _tft->scanMissed(late, skipped); }
 
 
   // Backlight, 0 = off, 255 = full. Panels wired active-low and panels with

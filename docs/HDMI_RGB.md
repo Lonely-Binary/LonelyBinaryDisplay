@@ -167,7 +167,36 @@ flash to PSRAM while it played (the I2S DMA buffer ran dry); a bigger I2S
 buffer (32 descriptors instead of 16) and copying in small pieces fixed it.
 A sketch that plays music and redraws large areas should do the same.
 
-## 6. Not yet
+## 6. Wi-Fi and the PSRAM: 256 colours
+
+Measured 2026-12-29 and 12-30 on one board (ESP32-S3 N16R8, Arduino core 4.0.0), Wi-Fi connected and downloading 480 KB frames
+in a loop, the firmware checking every frame's CRC and counting refills; pictures confirmed on a monitor and a TV.
+
+- CPU refill (esp_lcd's own), 800 x 600 @ 56: 2719 of 7551 frames off length, the longest 59.6 ms against 17.8.
+- DMA refill (`dmaCopies`), 800 x 600 @ 56: frame lengths right (24 of 3433 off, 0.4 ms at most), but refills are skipped: about
+  5500 a minute at full download speed, 1170 in two minutes limited to 150 KB/s, 61 in two minutes at 30 KB/s. Every skipped
+  refill is a band of `bounceLines` lines showing the previous frame.
+- Lower pixel clocks (47 and 41 Hz), 1 to 3 DMA channels and 10 to 50 lines did not get it to zero. 41 Hz: 45 to 66 a minute, and
+  many monitors refuse it.
+- The cause is the PSRAM's bandwidth: 800 x 600 x 2 x 50 = 48 MB/s of about 70 MB/s that an idle 80 MHz octal PSRAM delivers
+  through the cache. Wi-Fi's buffers and the download's copies want the same bus.
+- 256 colours (`LB_RgbScan::palette`, `lb_pal_*` in LB_RgbScreen.cpp): 24 MB/s. 800 x 600 @ 50: 44 minutes, 723 downloads checked,
+  Wi-Fi stopped and started 98 times, 5 skipped refills, all in the first two seconds after power-up; none afterwards.
+  720 x 576 @ 50 and 640 x 480: none in the runs made. Expanding costs about 80 % of the refill's core at 800 x 600.
+- 640 x 480 at a 25.175 MHz clock (60 Hz) was not locked on to by the monitor and the TV tried.
+- Signal strength matters: at -62 dBm one skipped refill in about 40 s even in 256 colours; at -30 dBm about one in 3 minutes
+  while a 480 KB page was fetched every 10 s. In daily use (a 15 to 20 KB page every 10 s over TLS, sound now and then) 17 in
+  2 h 20 min, three of them at start-up.
+- Writing to flash stops the cache, so the PSRAM, for the length of the write.
+
+How the 256-colour scan-out works: two pages of one byte a pixel in the PSRAM. Two GDMA memory-to-memory channels copy the next
+refill's bytes into two buffers in internal RAM, one refill ahead. The bounce-buffer interrupt waits up to 250 us for its copy,
+expands it through a 256-entry RGB565 table into the bounce buffer (four pixels a loop), and starts the copy for the next one. A
+new page is taken over at the last refill of a frame and its table at the first refill of the next, so both change between frames.
+Not tried: executing from PSRAM with a larger cache line (Espressif's advice for RGB panels with Wi-Fi), which needs the Arduino
+libraries rebuilt.
+
+## 7. Not yet
 
 - `LB_HDMI_VGA` (the MS9288C board) has its table entry and timings, from its
   own test firmware, but has not been run through this library.

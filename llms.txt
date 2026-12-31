@@ -217,7 +217,17 @@ powers up. `hdmiConnected()` = a monitor is plugged in and on. Sound: the chip i
 standard Philips I2S with 32-bit slots, sample in the top 16 bits (see example `Hdmi07_Sound`; for
 MP3 the ESP32-audioI2S library works on the same pins). Tools: ESP32S3 Dev Module, PSRAM "OPI PSRAM"
 (required), USB CDC On Boot "Enabled" (serial is the native USB port), Huge APP for big sketches.
-Examples `Hdmi01_Hello` ... `Hdmi10_LVGL`; the `Vga*` examples also run with the constant changed.
+Examples `Hdmi01_Hello` ... `Hdmi11_WiFi`; the `Vga*` examples also run with the constant changed.
+
+`LB_HDMI_RGB` with Wi-Fi: in full colour the picture flickers in bands while Wi-Fi is busy (the PSRAM
+cannot feed both). A sketch that uses Wi-Fi must use 256-colour mode, before `begin()`:
+`display.setResolution(800, 600, 50); display.setRgbScan({0, 0, 1, 20, 1}); display.begin(true);`
+(the last 1 = 256 colours; needs Arduino core 4.x). Then draw and `flush()` as always: colours are
+reduced to 8 levels of red and green and 4 of blue, so use plain colours, not photos or gradients.
+Pages with their own palette: `uint8_t *p = display.paletteBuffer();` (width x height colour numbers,
+the page not on screen), then `display.paletteShow(colors565)` with 256 RGB565 values.
+`display.scanMissed(&late, &skipped)` counts parts of a frame that were not refilled in time. No LVGL
+and no `present()` in this mode. Also call `WiFi.setSleep(false)`. Example `Hdmi11_WiFi`.
 
 `LB_HDMI_VGA`: an R-2R ladder (VGA) into an MS9288C converter; picture only, no setup, no sound yet.
 Not yet verified through this library.

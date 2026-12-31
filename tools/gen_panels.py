@@ -167,6 +167,8 @@ def gen_header(doc) -> str:
         "  int8_t   i2sBclk, i2sWs, i2sDout; // the board's I2S audio input (HDMI sound), -1 = none",
         "  // How the scan-out is refilled, see LB_RgbScan. Not in the table: 0 = the CPU does it, and the driver picks the lines.",
         "  uint8_t  dmaCopies, bounceLines;",
+        "  // Appended in 0.4.0: 1 = the picture is kept as 8-bit colour numbers and a 256-colour palette, see LB_RgbScan::palette.",
+        "  uint8_t  palette;",
         "};",
         "",
         "// A loose 8-bit parallel module: its own pins, -1 = tied off on the module.",
