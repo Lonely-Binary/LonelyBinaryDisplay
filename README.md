@@ -24,7 +24,7 @@ The lessons are the same for both kits. You change one line to match your displa
 | Your display | Guide | Examples |
 | --- | --- | --- |
 | <a id="vga-16-bit-esp32-s3"></a>**VGA** board | [VGA guide](docs/vga.md) | [12 examples](examples/README.md#vga) |
-| <a id="hdmi-esp32-s3"></a>**HDMI** board | [HDMI guide](docs/hdmi.md) | [10 examples](examples/README.md#hdmi) |
+| <a id="hdmi-esp32-s3"></a>**HDMI** board | [HDMI guide](docs/hdmi.md) | [11 examples](examples/README.md#hdmi) |
 | **Touch** displays | [Touch guide](docs/touch.md) | [Touch examples](examples/README.md#touch) |
 | **Square**, **reflective** and **RGB** displays | [All panels](docs/panels.md) | [All examples](examples/README.md) |
 
